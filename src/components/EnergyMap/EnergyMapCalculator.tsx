@@ -2884,9 +2884,11 @@ export const EnergyMapCalculator = () => {
           {/* Reaches the bottom of the page, so a short screen can be swiped
               from the space below it and the edge guards cover a longer
               neighbour's whole peek. */}
+          {/* No `active:` style that is inherited (a cursor, a colour): it restyles
+              all five screens as a finger lands and lifts. */}
           <div
             ref={viewportRef}
-            className="relative -mx-4 md:-mx-6 flex-1 overflow-x-clip touch-pan-y cursor-grab active:cursor-grabbing"
+            className="relative -mx-4 md:-mx-6 flex-1 overflow-x-clip touch-pan-y cursor-grab"
             style={{
               // Clears the floating glass tab bar. The value is derived from
               // ScreenTabs' own geometry so the two cannot drift apart.

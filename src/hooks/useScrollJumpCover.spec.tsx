@@ -192,22 +192,35 @@ describe('useScrollJumpCover', () => {
       cover.follow(-0.25, false);
       expect(headerStyle().transform).toBe('translateX(calc(-75% + -24px))');
 
-      // The jump takes the page's offset away and leaves the motion alone.
-      cover.jumpToTop();
-      expect(scrollY).toBe(0);
-      expect(headerStyle().translate).toBe('');
-      expect(headerStyle().transform).toBe('translateX(calc(-75% + -24px))');
-
       cover.follow(-1, true);
       expect(framesOf('header')).toEqual([
         { transform: 'translateX(calc(-75% + -24px))' },
         { transform: 'translateX(calc(0% + 0px))' },
       ]);
+      expect(scrollY).toBe(150);
+    });
+
+    it('lets the header finish by itself when the page lands early', () => {
+      const flight = { onfinish: null, cancel: vi.fn(), playState: 'running' };
+      animate.mockImplementation(() => flight as never);
+      leaveFrom(150);
+      cover.follow(0.25, false);
+      cover.follow(1, true);
+
+      cover.land();
+      expect(scrollY).toBe(0);
+      // The page's offset is gone, the motion goes on, and a finger that drags
+      // the carousel meanwhile does not take it along.
+      expect(headerStyle().translate).toBe('');
+      cover.follow(0.5, false);
+      expect(headerStyle().transform).toBe('translateX(calc(0% + 0px))');
+
+      act(() => (flight.onfinish as unknown as () => void)());
+      expect(headerStyle().transform).toBe('');
     });
 
     it('comes from the side of a tapped tab', () => {
       leaveFrom(150);
-      cover.jumpToTop();
       cover.follow(-1, true);
       expect(framesOf('header')![0]).toEqual({
         transform: 'translateX(calc(-100% + -32px))',
@@ -219,24 +232,26 @@ describe('useScrollJumpCover', () => {
 
       cover.follow(0.5, false);
       expect(headerStyle().transform).toBe('translateY(20px)');
-      cover.jumpToTop();
-      expect(headerStyle().translate).toBe('0 -40px');
-      expect(headerStyle().transform).toBe('translateY(20px)');
+      cover.follow(1, false);
+      expect(headerStyle().transform).toBe('translateY(40px)');
+      cover.land();
+      expect(headerStyle().transform).toBe('');
     });
 
-    it('blends the backdrop by the same position across the jump', () => {
+    it('blends in the backdrop at the top by the same position', () => {
       leaveFrom(150);
 
       cover.follow(0.25, false);
       expect(veilStyle()).toMatchObject({ top: '150px', opacity: '0.25' });
-      cover.jumpToTop();
-      expect(veilStyle()).toMatchObject({ top: '0px', opacity: '0.75' });
+      cover.land();
+      expect(veilStyle().visibility).toBe('hidden');
     });
 
-    it('leaves nothing behind after the landing', () => {
+    it('leaves nothing behind when the swipe is turned down', () => {
       leaveFrom(150);
       cover.follow(0.25, false);
-      cover.finish();
+      cover.cancel();
+      expect(scrollY).toBe(150);
 
       expect(headerStyle().transform).toBe('');
       expect(headerStyle().translate).toBe('');

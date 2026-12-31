@@ -660,6 +660,9 @@
 */
   .carousel-slide {
     width: calc(100% - 32px);
+    /* Holds the screens out of view at their top while the page scrolls;
+       useSwipeableScreens writes `top`. */
+    position: sticky;
     /* A change inside one screen never lays out or restyles the other four.
        Layout containment also keeps the content of the slides that
        useSwipeableScreens holds at `max-height: 0` out of the page's scroll. */

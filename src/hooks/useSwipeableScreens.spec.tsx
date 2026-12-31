@@ -34,9 +34,9 @@ import {
 
 const createCover = () => ({
   start: vi.fn(),
-  jumpToTop: vi.fn(),
   follow: vi.fn(),
-  finish: vi.fn(),
+  land: vi.fn(),
+  cancel: vi.fn(),
 });
 
 type CarouselApi = ReturnType<typeof useSwipeableScreens>;
@@ -295,50 +295,58 @@ describe('useSwipeableScreens', () => {
       window.scrollY = 0;
     });
 
-    const shiftOf = (view: ReturnType<typeof render>, index: number) =>
-      view.getByTestId(`slide-${index}`).style.translate ?? '';
-
-    it('opens the next screen at its top and holds the leaving one in place', () => {
+    it('opens the next screen at its top, and moves the page at the landing', () => {
       const { state, view } = mountCarousel();
       const viewport = view.getByTestId('viewport');
 
-      // The neighbours are pinned where they will land: a drag moves neither them
-      // nor the page.
-      expect(view.getByTestId('slide-2').style.position).toBe('');
-      expect(view.getByTestId('slide-3').style.position).toBe('sticky');
       drag(viewport, 300, 160);
-      expect(shiftOf(view, 2)).toBe('');
-      expect(shiftOf(view, 3)).toBe('');
-      expect(scrollTo).not.toHaveBeenCalled();
-
       act(() => {
         fireEvent.mouseUp(viewport);
       });
-      expect(scrollTo).toHaveBeenCalledTimes(1);
-      expect(scrollTo).toHaveBeenCalledWith({ top: 0, behavior: 'instant' });
-      expect(shiftOf(view, 2)).toBe('0 -500px');
-      expect(shiftOf(view, 3)).toBe('');
+      // Page work in the release frame holds up the settle on a phone.
+      expect(scrollTo).not.toHaveBeenCalled();
 
       act(() => {
         vi.advanceTimersByTime(CAROUSEL_SETTLE_MS + 50);
       });
+      expect(scrollTo).toHaveBeenCalledTimes(1);
+      expect(scrollTo).toHaveBeenCalledWith({ top: 0, behavior: 'instant' });
       expect(state.api!.currentScreen).toBe(3);
-      expect(shiftOf(view, 2)).toBe('');
     });
 
     it('does the same for a tab tap, through the cover', () => {
       const cover = createCover();
-      const { state, view } = mountCarousel({ screenChangeCover: cover });
+      const { state } = mountCarousel({ screenChangeCover: cover });
 
       act(() => {
         state.api!.goToScreen(4);
       });
       expect(cover.start).toHaveBeenCalledExactlyOnceWith(500);
-      expect(cover.jumpToTop).toHaveBeenCalledOnce();
       expect(cover.follow).toHaveBeenLastCalledWith(1, true);
+      expect(cover.land).not.toHaveBeenCalled();
+      act(() => {
+        vi.advanceTimersByTime(CAROUSEL_SETTLE_MS + 50);
+      });
+      expect(cover.land).toHaveBeenCalledOnce();
       expect(scrollTo).not.toHaveBeenCalled();
-      expect(shiftOf(view, 2)).toBe('0 -500px');
-      expect(shiftOf(view, 4)).toBe('');
+    });
+
+    it('lands at once when the finger is back early, and swipes on plainly', () => {
+      const { state, view } = mountCarousel();
+      const viewport = view.getByTestId('viewport');
+
+      drag(viewport, 300, 160);
+      act(() => {
+        fireEvent.mouseUp(viewport);
+        vi.advanceTimersByTime(200);
+      });
+      expect(scrollTo).not.toHaveBeenCalled();
+      drag(viewport, 100, 240);
+      expect(window.scrollY).toBe(0);
+      release(viewport);
+
+      expect(state.api!.currentScreen).toBe(2);
+      expect(window.scrollY).toBe(0);
     });
 
     it('moves the cover with the finger, both ways, and turns it back', () => {
@@ -359,12 +367,12 @@ describe('useSwipeableScreens', () => {
         fireEvent.mouseUp(viewport);
       });
       expect(cover.follow).toHaveBeenLastCalledWith(0, true);
-      expect(cover.jumpToTop).not.toHaveBeenCalled();
-      cover.finish.mockClear();
+      cover.cancel.mockClear();
       act(() => {
         vi.advanceTimersByTime(CAROUSEL_SETTLE_MS + 50);
       });
-      expect(cover.finish).toHaveBeenCalledOnce();
+      expect(cover.cancel).toHaveBeenCalledOnce();
+      expect(cover.land).not.toHaveBeenCalled();
     });
 
     it('never fades a slide, which would show the bare backdrop', () => {
@@ -382,26 +390,17 @@ describe('useSwipeableScreens', () => {
         drag(viewport, 300, 160);
         release(viewport);
 
-        // Only the screen that was left moves, back to its top.
+        // Only the screen that was left changes: to its top, in one step.
         expect(animate.mock.calls.map(([frames]) => frames)).toEqual([
-          [{ translate: '0 -500px' }, { translate: '0 0px' }],
+          [
+            { translate: '0 0', easing: 'step-end', offset: 0 },
+            { translate: '0 500px', offset: 0.4 },
+            { translate: '0 500px', offset: 1 },
+          ],
         ]);
       } finally {
         Element.prototype.animate = original;
       }
-    });
-
-    it('returns to the top when a swipe away is turned back mid-settle', () => {
-      const { state, view } = mountCarousel();
-
-      act(() => {
-        state.api!.goToScreen(3);
-      });
-      act(() => {
-        state.api!.goToScreen(2);
-      });
-      expect(shiftOf(view, 2)).toBe('');
-      expect(window.scrollY).toBe(0);
     });
 
     it('keeps the scroll when the swipe is rejected', () => {
@@ -413,7 +412,6 @@ describe('useSwipeableScreens', () => {
 
       expect(state.api!.currentScreen).toBe(2);
       expect(scrollTo).not.toHaveBeenCalled();
-      expect(shiftOf(view, 3)).toBe('');
     });
 
     it('keeps the scroll when the current tab is tapped', () => {
@@ -448,6 +446,10 @@ describe('useSwipeableScreens', () => {
       act(() => {
         state.api!.goToScreen(4);
       });
+      expect(sizing(view)).toEqual([2]);
+      act(() => {
+        vi.advanceTimersByTime(CAROUSEL_SETTLE_MS + 50);
+      });
       expect(sizing(view)).toEqual([4]);
     });
 
@@ -456,7 +458,7 @@ describe('useSwipeableScreens', () => {
       const { state, view } = mountCarousel({
         screenChangeCover: {
           ...createCover(),
-          jumpToTop: () => {
+          land: () => {
             sizingAtJump = sizing(view);
           },
         },
@@ -464,6 +466,9 @@ describe('useSwipeableScreens', () => {
 
       act(() => {
         state.api!.goToScreen(3);
+      });
+      act(() => {
+        vi.advanceTimersByTime(CAROUSEL_SETTLE_MS + 50);
       });
       expect(sizingAtJump).toEqual([2]);
       expect(sizing(view)).toEqual([3]);

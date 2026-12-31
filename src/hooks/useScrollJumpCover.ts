@@ -51,25 +51,28 @@ export const ScrollJumpContext = createContext<CoverScrollJump>(jumpUncovered);
  * the carousel's position, so it moves with the finger and turns back with it.
  */
 export interface ScreenChangeCover {
-  /** The screen being left is scrolled by `scrolledBy`; the page has not moved. */
+  /** A swipe is leaving a screen that is scrolled by `scrolledBy`. */
   start: (scrolledBy: number) => void;
-  /** Another screen was chosen: jumps the page to its top. */
-  jumpToTop: () => void;
   /**
    * How far the carousel is from the screen being left, from -1 (the screen
    * before it) to 1 (the screen after it). `animate` settles there in step with
    * the slides.
    */
   follow: (travel: number, animate: boolean) => void;
-  /** The carousel has landed. */
-  finish: () => void;
+  /**
+   * The page jumps to the top of the new screen, which is already what shows. A
+   * header still on its way finishes by itself.
+   */
+  land: () => void;
+  /** The swipe was turned down. */
+  cancel: () => void;
 }
 
 interface ScreenChange {
   scrolledBy: number;
   /** The header is scrolled out of view, so it comes in with the next screen. */
   isHeaderAway: boolean;
-  hasJumped: boolean;
+  hasLanded: boolean;
   travel: number;
 }
 
@@ -84,16 +87,6 @@ const headerTransformAt = (
   // One viewport width away, so none of it shows in the edge peek at rest.
   const away = side * (1 - progress);
   return `translateX(calc(${away * 100}% + ${away * SLIDE_HORIZONTAL_INSET_PX}px))`;
-};
-
-// The veil shows the backdrop the page itself does not: the one at the top until
-// the page jumps there, and the old one from then on. Both blends are the same
-// picture, so the jump does not show. A page-sized backdrop is only known once the
-// page has its new height, so it waits for the jump.
-const veilOpacityAt = ({ hasJumped }: ScreenChange, travel: number) => {
-  const progress = Math.abs(travel);
-  if (hasJumped) return 1 - progress;
-  return isBackdropPageSized() ? 0 : progress;
 };
 
 /** Shows, at page offset `top`, the backdrop of a page scrolled by `shown`. */
@@ -282,14 +275,14 @@ export const useScrollJumpCover = () => {
       const change = changeRef.current;
       const header = headerRef.current;
       const veil = veilRef.current;
-      if (!change || !header || !veil) return;
+      if (!change || change.hasLanded || !header || !veil) return;
 
       const from = change.travel;
       change.travel = travel;
       const side = Math.sign(travel) || Math.sign(from) || 1;
       const fromSide = Math.sign(from) || side;
       const transform = headerTransformAt(change, travel, side);
-      const opacity = veilOpacityAt(change, travel);
+      const opacity = Math.abs(travel);
 
       cancelRunning();
       header.style.transform = transform;
@@ -313,10 +306,7 @@ export const useScrollJumpCover = () => {
       );
       running.set(
         veil,
-        veil.animate(
-          [{ opacity: veilOpacityAt(change, from) }, { opacity }],
-          timing
-        )
+        veil.animate([{ opacity: Math.abs(from) }, { opacity }], timing)
       );
     },
     [cancelRunning]
@@ -325,7 +315,7 @@ export const useScrollJumpCover = () => {
   const startScreenChange = useCallback(
     (scrolledBy: number) => {
       const current = changeRef.current;
-      if (current?.scrolledBy === scrolledBy && !current.hasJumped) return;
+      if (current?.scrolledBy === scrolledBy && !current.hasLanded) return;
 
       const header = headerRef.current;
       const veil = veilRef.current;
@@ -334,51 +324,81 @@ export const useScrollJumpCover = () => {
       finishScreenChange();
       cancelRunning();
       const isHeaderAway = header.getBoundingClientRect().bottom <= 0;
-      const pageHeight = Math.max(
-        veil.parentElement?.offsetHeight ?? 0,
-        scrolledBy + window.innerHeight
-      );
-      const change = { scrolledBy, isHeaderAway, hasJumped: false, travel: 0 };
+      const change = { scrolledBy, isHeaderAway, hasLanded: false, travel: 0 };
       changeRef.current = change;
 
       // The page's own offset goes in `translate`, apart from the motion in
-      // `transform`, so the jump can swap it without touching the motion.
+      // `transform`, so the landing can take it away without touching the motion.
       header.style.translate = isHeaderAway ? `0 ${scrolledBy}px` : '';
       header.style.willChange = 'transform';
       veil.style.willChange = 'opacity';
-      placeVeil(veil, scrolledBy, 0, pageHeight);
+      // The backdrop at the top. A page-sized one is only known once the page has
+      // its new height, so that waits for the landing.
+      if (!isBackdropPageSized()) {
+        placeVeil(veil, scrolledBy, 0, scrolledBy + window.innerHeight);
+      }
       followScreenChange(0, false);
     },
     [cancelRunning, finishScreenChange, followScreenChange]
   );
 
-  const jumpToTop = useCallback(() => {
+  const landScreenChange = useCallback(() => {
     const change = changeRef.current;
     const header = headerRef.current;
     const veil = veilRef.current;
-    if (!change || !header || !veil) {
+    if (!change || change.hasLanded || !header || !veil) {
       coverScrollJump(0);
       return;
     }
-    if (change.hasJumped) return;
 
+    const running = runningRef.current;
+    const arriving = running.get(header);
+    running.delete(header);
+    const pageHeight = veil.parentElement?.offsetHeight;
     jumpPageTo(0);
-    change.hasJumped = true;
-    header.style.translate = change.isHeaderAway
-      ? ''
-      : `0 ${-change.scrolledBy}px`;
-    placeVeil(veil, 0, change.scrolledBy);
-    followScreenChange(change.travel, false);
-  }, [coverScrollJump, followScreenChange]);
+    change.hasLanded = true;
+
+    if (arriving?.playState === 'running') {
+      running.get(veil)?.cancel();
+      running.delete(veil);
+      veil.style.visibility = 'hidden';
+      header.style.translate = change.isHeaderAway
+        ? ''
+        : `0 ${-change.scrolledBy}px`;
+      arriving.onfinish = finishScreenChange;
+      running.set(header, arriving);
+    } else {
+      finishScreenChange();
+    }
+
+    if (isBackdropPageSized() && typeof veil.animate === 'function') {
+      veil.style.opacity = '';
+      placeVeil(veil, 0, change.scrolledBy, pageHeight);
+      const fade = veil.animate([{ opacity: 1 }, { opacity: 0 }], {
+        duration: CAROUSEL_SETTLE_MS,
+        easing: 'ease-out',
+      });
+      fade.onfinish = () => {
+        running.delete(veil);
+        veil.style.visibility = 'hidden';
+      };
+      running.set(veil, fade);
+    }
+  }, [coverScrollJump, finishScreenChange]);
 
   const screenChangeCover = useMemo<ScreenChangeCover>(
     () => ({
       start: startScreenChange,
-      jumpToTop,
       follow: followScreenChange,
-      finish: finishScreenChange,
+      land: landScreenChange,
+      cancel: finishScreenChange,
     }),
-    [finishScreenChange, followScreenChange, jumpToTop, startScreenChange]
+    [
+      finishScreenChange,
+      followScreenChange,
+      landScreenChange,
+      startScreenChange,
+    ]
   );
 
   return { headerRef, veilRef, coverScrollJump, screenChangeCover };
