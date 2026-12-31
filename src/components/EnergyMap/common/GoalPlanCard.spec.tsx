@@ -70,6 +70,7 @@ describe('GoalPlanCard', () => {
   const resetGoalHint = () => {
     useEnergyMapStore.setState((state) => ({
       userData: { ...state.userData, cardHintsSeen: {} },
+      cardHintsSeen: {},
     }));
   };
 
@@ -828,9 +829,7 @@ describe('GoalPlanCard', () => {
     // Header actions are not the goal tile and must leave its hint pending.
     await user.click(screen.getByRole('button', { name: 'Change goal' }));
     expect(handlers.onGoalClick).toHaveBeenCalledTimes(1);
-    expect(
-      useEnergyMapStore.getState().userData.cardHintsSeen.homeGoal
-    ).toBeUndefined();
+    expect(useEnergyMapStore.getState().cardHintsSeen.homeGoal).toBeUndefined();
     expect(
       tile.querySelector('[data-card-hint-footer="homeGoal"]')
     ).toBeInTheDocument();
@@ -838,9 +837,7 @@ describe('GoalPlanCard', () => {
     await user.click(tile);
 
     expect(handlers.onOpenBreakdown).toHaveBeenCalledTimes(1);
-    expect(useEnergyMapStore.getState().userData.cardHintsSeen.homeGoal).toBe(
-      true
-    );
+    expect(useEnergyMapStore.getState().cardHintsSeen.homeGoal).toBe(true);
     const anchor = tile.querySelector('[data-card-hint-anchor="homeGoal"]');
     expect(anchor).toBeInTheDocument();
     // The chevron lives beside the small kcal unit, absolutely positioned so
@@ -862,12 +859,7 @@ describe('GoalPlanCard', () => {
   });
 
   it('reopens with the goal chevron already beside the kcal unit when the hint was seen', () => {
-    useEnergyMapStore.setState((state) => ({
-      userData: {
-        ...state.userData,
-        cardHintsSeen: { homeGoal: true },
-      },
-    }));
+    useEnergyMapStore.setState({ cardHintsSeen: { homeGoal: true } });
     renderCard({
       calorieTarget: { type: 'live_steps', targetCalories: 2080, tdee: 2580 },
     });

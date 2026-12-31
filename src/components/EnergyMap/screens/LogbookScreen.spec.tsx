@@ -70,6 +70,7 @@ describe('LogbookScreen Daily Ledger card', () => {
         selectedGoal: 'maintenance',
         goalDailyBalanceTarget: 0 as DeficitKcal,
         userData: { ...getDefaultEnergyMapData(), dailySnapshots: {} },
+        cardHintsSeen: {},
       });
     })
   );
@@ -490,9 +491,9 @@ describe('LogbookScreen Daily Ledger card', () => {
     fireEvent.click(ledgerCard);
 
     expect(onOpenDayLedger).toHaveBeenCalledTimes(1);
-    expect(
-      useEnergyMapStore.getState().userData.cardHintsSeen.logbookDailyLedger
-    ).toBe(true);
+    expect(useEnergyMapStore.getState().cardHintsSeen.logbookDailyLedger).toBe(
+      true
+    );
     const anchor = ledgerCard.querySelector(
       '[data-card-hint-anchor="logbookDailyLedger"]'
     );

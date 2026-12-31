@@ -881,7 +881,7 @@ describe('ActivityScreen', () => {
     expect(onAddTrainingSession).toHaveBeenCalledTimes(1);
     expect(onOpenWorkoutHub).not.toHaveBeenCalled();
     expect(
-      useEnergyMapStore.getState().userData.cardHintsSeen.activityWorkout
+      useEnergyMapStore.getState().cardHintsSeen.activityWorkout
     ).toBeUndefined();
     expect(
       workoutCard!.querySelector('[data-card-hint-anchor="activityWorkout"]')
@@ -890,9 +890,9 @@ describe('ActivityScreen', () => {
     await user.click(within(workoutCard!).getByText('Workouts'));
 
     expect(onOpenWorkoutHub).toHaveBeenCalledTimes(1);
-    expect(
-      useEnergyMapStore.getState().userData.cardHintsSeen.activityWorkout
-    ).toBe(true);
+    expect(useEnergyMapStore.getState().cardHintsSeen.activityWorkout).toBe(
+      true
+    );
     const workoutAnchor = workoutCard!.querySelector(
       '[data-card-hint-anchor="activityWorkout"]'
     );
@@ -945,9 +945,9 @@ describe('ActivityScreen', () => {
     fireEvent.keyDown(workoutCard!, { key: 'Enter' });
 
     expect(onOpenWorkoutHub).toHaveBeenCalledTimes(1);
-    expect(
-      useEnergyMapStore.getState().userData.cardHintsSeen.activityWorkout
-    ).toBe(true);
+    expect(useEnergyMapStore.getState().cardHintsSeen.activityWorkout).toBe(
+      true
+    );
     expect(
       workoutCard!.querySelector('[data-card-hint-anchor="activityWorkout"]')
     ).toBeInTheDocument();
@@ -1018,9 +1018,9 @@ describe('ActivityScreen', () => {
     );
 
     expect(onOpenActivityCalendar).toHaveBeenCalledTimes(1);
-    expect(
-      useEnergyMapStore.getState().userData.cardHintsSeen.activityCalendar
-    ).toBe(true);
+    expect(useEnergyMapStore.getState().cardHintsSeen.activityCalendar).toBe(
+      true
+    );
     const anchor = calendarCard!.querySelector(
       '[data-card-hint-anchor="activityCalendar"]'
     );

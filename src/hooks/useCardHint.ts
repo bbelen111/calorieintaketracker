@@ -4,7 +4,8 @@ import { isCardHintKey } from '../constants/onboarding/cardHints.ts';
 
 /**
  * Per-card tap-hint state. Subscribes only to this key's boolean so flipping
- * one hint re-renders just the card that owns it.
+ * one hint re-renders just the card that owns it. Read the `cardHintsSeen`
+ * slice, not `userData.cardHintsSeen`, which only catches up later.
  *
  * Returns `{ isSeen, markSeen }`. `markSeen` is idempotent and safe to call
  * from a card's activation handler right before its existing opener runs.
@@ -12,7 +13,7 @@ import { isCardHintKey } from '../constants/onboarding/cardHints.ts';
 export const useCardHint = (hintKey: string) => {
   const validKey = isCardHintKey(hintKey) ? hintKey : null;
   const isSeen = useEnergyMapStore((state) =>
-    validKey ? state.userData?.cardHintsSeen?.[validKey] === true : false
+    validKey ? state.cardHintsSeen[validKey] === true : false
   );
   const markCardHintSeen = useEnergyMapStore((state) => state.markCardHintSeen);
 

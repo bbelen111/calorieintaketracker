@@ -625,8 +625,22 @@ const deriveState = (userData: UserData) => {
     phasePlans: userData.phasePlans ?? [],
     isGoalSetByPhase: userData.phaseGoalCalorieDeltaSourcePhaseId != null,
     theme: userData.theme ?? 'dark',
+    cardHintsSeen: userData.cardHintsSeen ?? {},
   };
 };
+
+/**
+ * `userData` with the card hints seen since it was last replaced.
+ * `markCardHintSeen` writes only the `cardHintsSeen` slice, so read this
+ * wherever the whole of the data leaves the store.
+ */
+export const withLiveCardHints = ({
+  userData,
+  cardHintsSeen,
+}: Pick<EnergyMapState, 'userData' | 'cardHintsSeen'>): UserData =>
+  areCardHintsSeenEqual(userData.cardHintsSeen, cardHintsSeen)
+    ? userData
+    : { ...userData, cardHintsSeen };
 
 /**
  * Saves the result of `change` first and shows it only once it is stored, so a
@@ -642,7 +656,7 @@ const commitWhenSaved = async <Result extends { userData: UserData }>(
   const first = change(before);
   if (!(await saveEnergyMapData(first.userData))) {
     // Part of it may be on disk.
-    await saveEnergyMapData(get().userData);
+    await saveEnergyMapData(withLiveCardHints(get()));
     return null;
   }
   const result = get().userData === before.userData ? first : change(get());
@@ -663,11 +677,20 @@ const updateUserData = (
       return state;
     }
 
-    const nextUserData = syncUserDataWithPhase(nextUserDataRaw);
+    const syncedUserData = syncUserDataWithPhase(nextUserDataRaw);
 
-    if (nextUserData === state.userData) {
+    if (syncedUserData === state.userData) {
       return state;
     }
+
+    // A change that leaves the hints alone picks up the ones still waiting.
+    const nextUserData =
+      syncedUserData.cardHintsSeen === state.userData.cardHintsSeen
+        ? withLiveCardHints({
+            userData: syncedUserData,
+            cardHintsSeen: state.cardHintsSeen,
+          })
+        : syncedUserData;
 
     return {
       userData: nextUserData,
@@ -870,7 +893,7 @@ export const useEnergyMapStore = createWithEqualityFn<
         saveTimeoutId = null;
       }
 
-      const currentData = get().userData;
+      const currentData = withLiveCardHints(get());
       const persisted = await replaceEnergyMapData({
         currentData,
         importedData: applyDeviceBoundFields(importedData, currentData),
@@ -1049,7 +1072,7 @@ export const useEnergyMapStore = createWithEqualityFn<
 
         if (field === 'cardHintsSeen') {
           const next = normalizeCardHintsSeen(value);
-          return areCardHintsSeenEqual(prev.cardHintsSeen, next)
+          return areCardHintsSeenEqual(get().cardHintsSeen, next)
             ? prev
             : { ...prev, cardHintsSeen: next };
         }
@@ -1957,16 +1980,15 @@ export const useEnergyMapStore = createWithEqualityFn<
       if (!isCardHintKey(hintKey)) {
         return;
       }
-      updateUserData(set, get, (prev) => {
-        const seen = normalizeCardHintsSeen(prev.cardHintsSeen);
-        if (seen[hintKey] === true) {
-          return prev;
-        }
-        return {
-          ...prev,
-          cardHintsSeen: { ...seen, [hintKey]: true },
-        };
-      });
+      // Runs in the tap that opens the card. Replacing `userData` here would
+      // re-render every mounted screen in the frame that has to mount the
+      // modal, so only the slice changes: `withLiveCardHints` saves it, and
+      // the next real change folds it in.
+      set((state) =>
+        state.cardHintsSeen[hintKey] === true
+          ? state
+          : { cardHintsSeen: { ...state.cardHintsSeen, [hintKey]: true } }
+      );
     },
 
     dismissGoalNudge: (kind) => {
@@ -2661,9 +2683,34 @@ export const setupEnergyMapStore = (): void => {
       }
     });
 
+  const scheduleSave = () => {
+    if (saveTimeoutId) {
+      clearTimeout(saveTimeoutId);
+    }
+
+    saveTimeoutId = setTimeout(async () => {
+      try {
+        await saveEnergyMapData(
+          withLiveCardHints(useEnergyMapStore.getState())
+        );
+      } catch (error) {
+        console.error('Failed deferred energy map save', error);
+      }
+    }, SAVE_DEBOUNCE_MS);
+  };
+
+  useEnergyMapStore.subscribe(
+    (state) => state.cardHintsSeen,
+    () => {
+      if (useEnergyMapStore.getState().isLoaded) {
+        scheduleSave();
+      }
+    }
+  );
+
   useEnergyMapStore.subscribe(
     (state) => state.userData,
-    (userData) => {
+    () => {
       const storeState = useEnergyMapStore.getState();
       if (!storeState.isLoaded) {
         return;
@@ -2685,17 +2732,7 @@ export const setupEnergyMapStore = (): void => {
         }, 0);
       }
 
-      if (saveTimeoutId) {
-        clearTimeout(saveTimeoutId);
-      }
-
-      saveTimeoutId = setTimeout(async () => {
-        try {
-          await saveEnergyMapData(userData);
-        } catch (error) {
-          console.error('Failed deferred energy map save', error);
-        }
-      }, SAVE_DEBOUNCE_MS);
+      scheduleSave();
     }
   );
 };
