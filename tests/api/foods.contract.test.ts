@@ -11,6 +11,7 @@ interface FoodsPayload {
   totalHits: number;
   page: number;
   error: string;
+  details?: unknown;
   validActions: string[];
 }
 interface ResponseDouble {
@@ -581,6 +582,270 @@ test('proxy degrades totalHits to rows.length when the count RPC fails (legacy p
 
 test('legacy /api/usda route re-exports the same handler', () => {
   assert.equal(legacyHandler, handler);
+});
+
+const withAsyncEnv = async <T>(
+  env: Record<string, string | undefined>,
+  fn: () => Promise<T>
+) => {
+  const originals: Record<string, string | undefined> = {};
+  for (const [key, value] of Object.entries(env)) {
+    originals[key] = process.env[key];
+    if (value === undefined) {
+      delete process.env[key];
+    } else {
+      process.env[key] = value;
+    }
+  }
+  try {
+    return await fn();
+  } finally {
+    for (const [key, value] of Object.entries(originals)) {
+      if (value === undefined) {
+        delete process.env[key];
+      } else {
+        process.env[key] = value;
+      }
+    }
+  }
+};
+
+test('missing Supabase env omits setup details outside development and preserves them in development', async () => {
+  for (const nodeEnv of ['production', undefined] as const) {
+    const response = createResponse();
+    await withAsyncEnv(
+      {
+        NODE_ENV: nodeEnv,
+        SUPABASE_URL: undefined,
+        SUPABASE_ANON_KEY: undefined,
+        SUPABASE_PUBLISHABLE_KEY: undefined,
+      },
+      () =>
+        handler(
+          {
+            method: 'GET',
+            query: { action: 'search', query: 'chicken' },
+            headers: {},
+          },
+          response
+        )
+    );
+
+    assert.equal(response.statusCode, 500);
+    assert.equal(response.jsonPayload.error, 'Supabase catalog not configured');
+    assert.equal('details' in response.jsonPayload, false);
+  }
+
+  const devResponse = createResponse();
+  await withAsyncEnv(
+    {
+      NODE_ENV: 'development',
+      SUPABASE_URL: undefined,
+      SUPABASE_ANON_KEY: undefined,
+      SUPABASE_PUBLISHABLE_KEY: undefined,
+    },
+    () =>
+      handler(
+        {
+          method: 'GET',
+          query: { action: 'search', query: 'chicken' },
+          headers: {},
+        },
+        devResponse
+      )
+  );
+
+  assert.equal(devResponse.statusCode, 500);
+  assert.equal(
+    devResponse.jsonPayload.error,
+    'Supabase catalog not configured'
+  );
+  assert.match(String(devResponse.jsonPayload.details), /SUPABASE_URL/);
+});
+
+test('unexpected non-UpstreamError 500 omits raw error message and details outside development', async () => {
+  const originalFetch = globalThis.fetch;
+  const originalConsoleError = console.error;
+  console.error = () => {};
+  globalThis.fetch = (async () => {
+    throw new Error('ECONNREFUSED 10.0.0.9:5432 secret-host');
+  }) as typeof fetch;
+
+  try {
+    const prodResponse = createResponse();
+    await withAsyncEnv(
+      {
+        NODE_ENV: 'production',
+        SUPABASE_URL: 'https://proj.supabase.co',
+        SUPABASE_ANON_KEY: 'anon-key',
+      },
+      () =>
+        handler(
+          {
+            method: 'GET',
+            query: { action: 'search', query: 'chicken' },
+            headers: {},
+          },
+          prodResponse
+        )
+    );
+
+    assert.equal(prodResponse.statusCode, 500);
+    assert.equal(prodResponse.jsonPayload.error, 'Internal server error');
+    assert.equal('details' in prodResponse.jsonPayload, false);
+
+    const devResponse = createResponse();
+    await withAsyncEnv(
+      {
+        NODE_ENV: 'development',
+        SUPABASE_URL: 'https://proj.supabase.co',
+        SUPABASE_ANON_KEY: 'anon-key',
+      },
+      () =>
+        handler(
+          {
+            method: 'GET',
+            query: { action: 'search', query: 'chicken' },
+            headers: {},
+          },
+          devResponse
+        )
+    );
+
+    assert.equal(devResponse.statusCode, 500);
+    assert.equal(
+      devResponse.jsonPayload.error,
+      'ECONNREFUSED 10.0.0.9:5432 secret-host'
+    );
+    assert.equal('details' in devResponse.jsonPayload, false);
+  } finally {
+    globalThis.fetch = originalFetch;
+    console.error = originalConsoleError;
+  }
+});
+
+test('upstream 5xx redacts error message and omits raw details outside development', async () => {
+  const originalFetch = globalThis.fetch;
+  const originalConsoleError = console.error;
+  console.error = () => {};
+  const upstreamPayload = {
+    message: 'secret postgres stack trace',
+    hint: 'internal-hint',
+  };
+  globalThis.fetch = async () =>
+    new Response(JSON.stringify(upstreamPayload), { status: 502 });
+
+  try {
+    const prodResponse = createResponse();
+    await withAsyncEnv(
+      {
+        NODE_ENV: 'production',
+        SUPABASE_URL: 'https://proj.supabase.co',
+        SUPABASE_ANON_KEY: 'anon-key',
+        FOODS_MAX_ATTEMPTS: '1',
+      },
+      () =>
+        handler(
+          {
+            method: 'GET',
+            query: { action: 'search', query: 'chicken' },
+            headers: {},
+          },
+          prodResponse
+        )
+    );
+
+    assert.equal(prodResponse.statusCode, 502);
+    assert.equal(prodResponse.jsonPayload.error, 'Upstream service error');
+    assert.equal('details' in prodResponse.jsonPayload, false);
+
+    const devResponse = createResponse();
+    await withAsyncEnv(
+      {
+        NODE_ENV: 'development',
+        SUPABASE_URL: 'https://proj.supabase.co',
+        SUPABASE_ANON_KEY: 'anon-key',
+        FOODS_MAX_ATTEMPTS: '1',
+      },
+      () =>
+        handler(
+          {
+            method: 'GET',
+            query: { action: 'search', query: 'chicken' },
+            headers: {},
+          },
+          devResponse
+        )
+    );
+
+    assert.equal(devResponse.statusCode, 502);
+    assert.equal(devResponse.jsonPayload.error, 'secret postgres stack trace');
+    assert.deepEqual(devResponse.jsonPayload.details, upstreamPayload);
+  } finally {
+    globalThis.fetch = originalFetch;
+    console.error = originalConsoleError;
+  }
+});
+
+test('upstream 400 preserves safe error message without raw details outside development', async () => {
+  const originalFetch = globalThis.fetch;
+  const originalConsoleError = console.error;
+  console.error = () => {};
+  const upstreamPayload = {
+    message: 'bad request',
+    detail: 'internal schema metadata',
+  };
+  globalThis.fetch = async () =>
+    new Response(JSON.stringify(upstreamPayload), { status: 400 });
+
+  try {
+    const prodResponse = createResponse();
+    await withAsyncEnv(
+      {
+        NODE_ENV: 'production',
+        SUPABASE_URL: 'https://proj.supabase.co',
+        SUPABASE_ANON_KEY: 'anon-key',
+      },
+      () =>
+        handler(
+          {
+            method: 'GET',
+            query: { action: 'search', query: 'chicken' },
+            headers: {},
+          },
+          prodResponse
+        )
+    );
+
+    assert.equal(prodResponse.statusCode, 400);
+    assert.match(prodResponse.jsonPayload.error, /bad request/);
+    assert.equal('details' in prodResponse.jsonPayload, false);
+
+    const devResponse = createResponse();
+    await withAsyncEnv(
+      {
+        NODE_ENV: 'development',
+        SUPABASE_URL: 'https://proj.supabase.co',
+        SUPABASE_ANON_KEY: 'anon-key',
+      },
+      () =>
+        handler(
+          {
+            method: 'GET',
+            query: { action: 'search', query: 'chicken' },
+            headers: {},
+          },
+          devResponse
+        )
+    );
+
+    assert.equal(devResponse.statusCode, 400);
+    assert.match(devResponse.jsonPayload.error, /bad request/);
+    assert.deepEqual(devResponse.jsonPayload.details, upstreamPayload);
+  } finally {
+    globalThis.fetch = originalFetch;
+    console.error = originalConsoleError;
+  }
 });
 
 /* __APPEND_POINT_2__ */
