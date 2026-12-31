@@ -665,6 +665,10 @@ export const EnergyMapCalculator = () => {
     setImportHubKind('bodyFat');
     showImportHubModal();
   }, [showImportHubModal]);
+  const openHeartRateImport = useCallback(() => {
+    setImportHubKind('heartRate');
+    showImportHubModal();
+  }, [showImportHubModal]);
   const [settingsPage, setSettingsPage] = useState('home');
   const { open: openSettingsSheet } = settingsModal;
   const {
@@ -3450,6 +3454,7 @@ export const EnergyMapCalculator = () => {
             onAddReading={openRestingHeartRateEntry}
             onEditReading={editRestingHeartRateEntry}
             onOpenHistory={openHeartRateHistory}
+            onImport={openHeartRateImport}
             onOpenZonesInfo={heartRateZonesInfoModal.open}
           />
         </Suspense>

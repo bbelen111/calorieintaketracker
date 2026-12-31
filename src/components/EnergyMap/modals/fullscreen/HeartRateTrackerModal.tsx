@@ -5,6 +5,7 @@ import {
   Info,
   Plus,
   RefreshCw,
+  Upload,
   Watch,
 } from 'lucide-react';
 import { HeartRateIcon } from '../../../../constants/appearance/appIcons.ts';
@@ -90,6 +91,7 @@ interface HeartRateTrackerModalProps extends ModalBaseProps {
   onAddReading?: (dateKey?: string | null) => void;
   onEditReading?: (dateKey?: string | null) => void;
   onOpenHistory?: () => void;
+  onImport?: () => void;
   onOpenZonesInfo?: () => void;
 }
 
@@ -173,6 +175,7 @@ export const HeartRateTrackerModal = ({
   onAddReading,
   onEditReading,
   onOpenHistory,
+  onImport,
   onOpenZonesInfo,
 }: HeartRateTrackerModalProps) => {
   const { heartRateEntries, heartRateProfile } = useEnergyMapStore(
@@ -464,7 +467,8 @@ export const HeartRateTrackerModal = ({
     hasAnyData &&
     heartRateEntries.length > 0 &&
     typeof onOpenHistory === 'function';
-  const showLeftAction = showLogButton || showHistoryButton;
+  const showLeftAction =
+    showLogButton || showHistoryButton || Boolean(onImport);
   const syncControl =
     sync.status === HealthConnectStatus.UNAVAILABLE ? null : (
       <div
@@ -651,6 +655,16 @@ export const HeartRateTrackerModal = ({
               <p className="mt-3 text-xs text-muted">
                 Three readings unlock personal heart-rate zones.
               </p>
+              {onImport && (
+                <button
+                  type="button"
+                  onClick={onImport}
+                  className="mt-4 inline-flex items-center gap-2 rounded-xl border border-border bg-surface-highlight px-4 py-2.5 text-sm font-semibold text-foreground press-feedback focus-ring md:hover:border-accent-blue/60"
+                >
+                  <Upload size={16} aria-hidden="true" />
+                  Import past readings
+                </button>
+              )}
             </div>
           </>
         ) : (
@@ -740,6 +754,18 @@ export const HeartRateTrackerModal = ({
                     <span className="text-muted text-xs tabular-nums">
                       ({heartRateEntries.length})
                     </span>
+                  </button>
+                )}
+                {onImport && (
+                  <button
+                    type="button"
+                    onClick={onImport}
+                    aria-label="Import past readings"
+                    title="Import past readings"
+                    className="shrink-0 px-3 py-1.5 md:px-3.5 md:py-2.5 rounded-xl border border-border bg-surface-highlight text-foreground transition-all font-semibold text-sm md:hover:border-accent-blue/60 press-feedback focus-ring inline-flex justify-center items-center gap-1.5 self-stretch"
+                  >
+                    <Upload size={16} aria-hidden="true" />
+                    <span className="hidden md:inline">Import</span>
                   </button>
                 )}
                 {syncControl}

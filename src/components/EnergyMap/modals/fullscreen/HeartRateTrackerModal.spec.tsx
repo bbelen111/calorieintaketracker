@@ -70,6 +70,23 @@ describe('HeartRateTrackerModal', () => {
     expect(onAddReading).toHaveBeenCalledWith(getTodayDateKey());
   });
 
+  it('offers the import with and without readings', async () => {
+    const user = userEvent.setup();
+    const onImport = vi.fn();
+    const { unmount } = renderModal({ onImport });
+    await user.click(
+      screen.getByRole('button', { name: 'Import past readings' })
+    );
+    unmount();
+
+    seedReadings();
+    renderModal({ onImport });
+    await user.click(
+      screen.getByRole('button', { name: 'Import past readings' })
+    );
+    expect(onImport).toHaveBeenCalledTimes(2);
+  });
+
   it('charts readings, shows personal zones and the 7-day baseline', () => {
     seedReadings();
     const { baseElement } = renderModal();
