@@ -329,4 +329,158 @@ describe('FoodSearchModal attachment image compression', () => {
       screen.queryByRole('button', { name: 'View attachment 1' })
     ).not.toBeInTheDocument();
   });
+
+  it('serializes overlapping async uploads and reports overflow errors', async () => {
+    const stubs = installImageCompressionStubs(70 * 1024);
+    restoreStubs = stubs.restore;
+
+    let releaseFirstBatch!: () => void;
+    const firstBatchGate = new Promise<void>((resolve) => {
+      releaseFirstBatch = resolve;
+    });
+    let holdFirstBatch = true;
+    let pausedCount = 0;
+
+    vi.spyOn(window.HTMLCanvasElement.prototype, 'toBlob').mockImplementation(
+      function toBlob(callback, type) {
+        const complete = () =>
+          callback(new Blob([new Uint8Array(70 * 1024)], { type }));
+        if (holdFirstBatch) {
+          pausedCount += 1;
+          void firstBatchGate.then(complete);
+        } else {
+          complete();
+        }
+      }
+    );
+
+    const user = userEvent.setup();
+    renderModal();
+    await user.click(screen.getByRole('button', { name: 'AI Chat' }));
+    const textbox = await screen.findByPlaceholderText(
+      /Describe food|What did you eat/i
+    );
+    const galleryInput = document.querySelector(
+      'input[type="file"][multiple]'
+    ) as HTMLInputElement;
+
+    const firstBatch = [
+      new File([new Uint8Array(1024 * 1024)], 'one.jpg', {
+        type: 'image/jpeg',
+      }),
+      new File([new Uint8Array(1024 * 1024)], 'two.jpg', {
+        type: 'image/jpeg',
+      }),
+    ];
+    const secondBatch = [
+      new File([new Uint8Array(1024 * 1024)], 'three.png', {
+        type: 'image/png',
+      }),
+      new File([new Uint8Array(1024 * 1024)], 'four.png', {
+        type: 'image/png',
+      }),
+    ];
+
+    fireEvent.change(galleryInput, { target: { files: firstBatch } });
+    await vi.waitFor(() => {
+      expect(pausedCount).toBeGreaterThan(0);
+    });
+
+    fireEvent.paste(textbox, {
+      clipboardData: {
+        items: secondBatch.map((file) => ({
+          kind: 'file',
+          type: file.type,
+          getAsFile: () => file,
+        })),
+        getData: () => '',
+      },
+    });
+    await new Promise((resolve) => setTimeout(resolve, 20));
+
+    holdFirstBatch = false;
+    releaseFirstBatch();
+
+    await waitFor(() => {
+      const previewButtons = screen.getAllByRole('button', {
+        name: /^View attachment \d+$/,
+      });
+      expect(previewButtons).toHaveLength(3);
+    });
+    expect(await screen.findByText(/up to 3 images/i)).toBeVisible();
+  });
+
+  it('drops stale compressed files if the modal resets mid-compression', async () => {
+    const stubs = installImageCompressionStubs(70 * 1024);
+    restoreStubs = stubs.restore;
+
+    let releaseCompression!: () => void;
+    const compressionGate = new Promise<void>((resolve) => {
+      releaseCompression = resolve;
+    });
+    let pausedCount = 0;
+
+    vi.spyOn(window.HTMLCanvasElement.prototype, 'toBlob').mockImplementation(
+      function toBlob(callback, type) {
+        pausedCount += 1;
+        void compressionGate.then(() =>
+          callback(new Blob([new Uint8Array(70 * 1024)], { type }))
+        );
+      }
+    );
+
+    const user = userEvent.setup();
+    const { rerender } = render(
+      <FoodSearchModal
+        isOpen
+        isClosing={false}
+        onClose={vi.fn()}
+        {...STABLE_LISTS}
+      />
+    );
+    await user.click(screen.getByRole('button', { name: 'AI Chat' }));
+    await screen.findByRole('button', { name: 'Take photo' });
+
+    const galleryInput = document.querySelector(
+      'input[type="file"][multiple]'
+    ) as HTMLInputElement;
+    const file = new File([new Uint8Array(1024 * 1024)], 'late.jpg', {
+      type: 'image/jpeg',
+    });
+
+    fireEvent.change(galleryInput, { target: { files: [file] } });
+    await vi.waitFor(() => {
+      expect(pausedCount).toBeGreaterThan(0);
+    });
+
+    // Close (triggers reset) and reopen before compression resolves.
+    rerender(
+      <FoodSearchModal isOpen isClosing onClose={vi.fn()} {...STABLE_LISTS} />
+    );
+    rerender(
+      <FoodSearchModal
+        isOpen={false}
+        isClosing={false}
+        onClose={vi.fn()}
+        {...STABLE_LISTS}
+      />
+    );
+    rerender(
+      <FoodSearchModal
+        isOpen
+        isClosing={false}
+        onClose={vi.fn()}
+        {...STABLE_LISTS}
+      />
+    );
+    await user.click(screen.getByRole('button', { name: 'AI Chat' }));
+    await screen.findByRole('button', { name: 'Take photo' });
+
+    releaseCompression();
+    await new Promise((resolve) => setTimeout(resolve, 30));
+
+    expect(
+      screen.queryByRole('button', { name: 'View attachment 1' })
+    ).not.toBeInTheDocument();
+  });
 });
