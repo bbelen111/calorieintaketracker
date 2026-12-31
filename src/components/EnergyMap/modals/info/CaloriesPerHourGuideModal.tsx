@@ -22,6 +22,7 @@ export const CaloriesPerHourGuideModal = ({
     <ModalShell
       isOpen={isOpen}
       isClosing={isClosing}
+      onClose={onClose}
       overlayClassName="bg-surface/90 z-75"
       contentClassName="p-6 max-w-lg w-full"
     >

@@ -524,6 +524,7 @@ export const CalorieBreakdownModal = ({
     <ModalShell
       isOpen={isOpen}
       isClosing={isClosing}
+      onClose={onClose}
       contentClassName="p-5 md:p-6 w-full md:max-w-2xl"
     >
       <div>

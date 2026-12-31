@@ -9,6 +9,12 @@ import { CardioInfoModal } from './CardioInfoModal.tsx';
 import { GoalInfoModal } from './GoalInfoModal.tsx';
 import { MacroInfoModal } from './MacroInfoModal.tsx';
 import { CalorieMapInfoModal } from './CalorieMapInfoModal.tsx';
+import { AdaptiveThermogenesisInfoModal } from './AdaptiveThermogenesisInfoModal.tsx';
+import { BmiInfoModal } from './BmiInfoModal.tsx';
+import { CaloriesPerHourGuideModal } from './CaloriesPerHourGuideModal.tsx';
+import { FfmiInfoModal } from './FfmiInfoModal.tsx';
+import { RollingEnergyBalanceInfoModal } from './RollingEnergyBalanceInfoModal.tsx';
+import { TefInfoModal } from './TefInfoModal.tsx';
 import { useEnergyMapStore } from '../../../../store/useEnergyMapStore.ts';
 
 const INITIAL_STORE = useEnergyMapStore.getState();
@@ -250,6 +256,27 @@ describe('Energy breakdown info modals', () => {
     await user.click(
       screen.getByRole('button', { name: 'Close calorie map info' })
     );
+    expect(onClose).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe('Info modal ModalShell dismissal', () => {
+  it.each([
+    ['AdaptiveThermogenesisInfoModal', AdaptiveThermogenesisInfoModal],
+    ['BmiInfoModal', BmiInfoModal],
+    ['CaloriesPerHourGuideModal', CaloriesPerHourGuideModal],
+    ['FfmiInfoModal', FfmiInfoModal],
+    ['RollingEnergyBalanceInfoModal', RollingEnergyBalanceInfoModal],
+    ['TefInfoModal', TefInfoModal],
+  ])('%s closes on Escape and backdrop click', async (_, Modal) => {
+    const user = userEvent.setup();
+    const onClose = vi.fn();
+    render(<Modal isOpen isClosing={false} onClose={onClose} />);
+
+    await user.keyboard('{Escape}');
+    expect(onClose).toHaveBeenCalledTimes(1);
+
+    await user.click(screen.getByRole('dialog'));
     expect(onClose).toHaveBeenCalledTimes(2);
   });
 });

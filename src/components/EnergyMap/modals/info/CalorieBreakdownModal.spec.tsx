@@ -856,4 +856,16 @@ describe('CalorieBreakdownModal', () => {
       screen.queryByRole('button', { name: /Change Target/i })
     ).not.toBeInTheDocument();
   });
+
+  it('closes on Escape and backdrop click via ModalShell', async () => {
+    const user = userEvent.setup();
+    const onClose = vi.fn();
+    renderModal({ onClose });
+
+    await user.keyboard('{Escape}');
+    expect(onClose).toHaveBeenCalledTimes(1);
+
+    await user.click(screen.getByRole('dialog'));
+    expect(onClose).toHaveBeenCalledTimes(2);
+  });
 });
