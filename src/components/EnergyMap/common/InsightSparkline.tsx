@@ -28,7 +28,7 @@ export const InsightSparkline = ({
 }: InsightSparklineProps) => {
   const { ref, isRevealed } = useRevealOnce();
   const latest = coordinates[coordinates.length - 1];
-  const { width, height } = INSIGHT_SPARKLINE;
+  const { width, height, padding } = INSIGHT_SPARKLINE;
   if (!pathData || !latest) return null;
 
   return (
@@ -57,7 +57,8 @@ export const InsightSparkline = ({
             ]}
             color={color}
             strokeWidth={CHART_LINE_WIDTH.card}
-            height={height}
+            // The fill is gone before its lower edge, which would show as a line.
+            height={height - padding * 1.5}
             topOpacity={0.32}
             bottomOpacity={0}
           />
