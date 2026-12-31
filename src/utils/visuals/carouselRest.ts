@@ -6,13 +6,14 @@
 let isMoving = false;
 const waiting = new Set<() => void>();
 
-export const setCarouselMoving = (moving: boolean): void => {
-  if (isMoving === moving) return;
+/** Returns whether this started an entrance that was waiting for the landing. */
+export const setCarouselMoving = (moving: boolean): boolean => {
   isMoving = moving;
-  if (moving) return;
+  if (moving || waiting.size === 0) return false;
   const callbacks = [...waiting];
   waiting.clear();
   callbacks.forEach((callback) => callback());
+  return true;
 };
 
 /** Runs `callback` now, or once the carousel is still. Returns a cancel. */

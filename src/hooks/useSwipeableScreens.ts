@@ -93,6 +93,9 @@ const measureElementWidth = (element: HTMLElement | null): number => {
 // How long the carousel rests before its slides give up their GPU layers. Longer
 // than `PEEK_IN_MS`, which still moves a slide after the landing.
 const SLIDE_DEMOTE_DELAY_MS = 250;
+// The same after a first visit: the screen's entrance starts at the landing, and
+// must be over before the layers change (the longest runs 910ms).
+const SLIDE_DEMOTE_AFTER_ENTRANCE_MS = 1000;
 
 // The screen that was left goes back to its top out of sight: it settles this much
 // further out than its place in the edge peek, is reset once there, and its edge
@@ -305,7 +308,7 @@ export const useSwipeableScreens = (
   // drawing ahead, and any modal or hub came in with holes. Wait
   // until the carousel has been still for a moment, so that repaint never shares
   // a frame with the landing, and back-to-back swipes keep their layers.
-  const scheduleSlideDemotion = useCallback(() => {
+  const scheduleSlideDemotion = useCallback((delay = SLIDE_DEMOTE_DELAY_MS) => {
     if (demoteTimerIdRef.current != null) {
       return;
     }
@@ -320,7 +323,7 @@ export const useSwipeableScreens = (
           );
         }
       });
-    }, SLIDE_DEMOTE_DELAY_MS);
+    }, delay);
   }, []);
 
   const writeSlideTransforms = useCallback(
@@ -563,12 +566,24 @@ export const useSwipeableScreens = (
       commitPosition(normalized.position, { animate: false, publish: false });
       publishProgress(normalized.position, { animate: false });
       landScroll();
+      if (setCarouselMoving(false)) {
+        cancelSlideDemotion();
+        scheduleSlideDemotion(SLIDE_DEMOTE_AFTER_ENTRANCE_MS);
+      }
       // Bookkeeping only (the slides and the chrome have already landed), so it
       // may be interrupted by a finger that is back on the screen.
       startTransition(() => setCurrentScreen(normalized.screenIndex));
       return normalized.screenIndex;
     },
-    [commitPosition, landScroll, loop, publishProgress, screenCount]
+    [
+      cancelSlideDemotion,
+      commitPosition,
+      landScroll,
+      loop,
+      publishProgress,
+      scheduleSlideDemotion,
+      screenCount,
+    ]
   );
 
   // Lands the in-flight settle: normalize the position (transforms are periodic,
