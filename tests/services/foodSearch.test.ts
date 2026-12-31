@@ -1537,3 +1537,72 @@ test('resolveAiFoodEntry flags nutritionIntegrityIssue when fallback macros cont
     )
   );
 });
+
+test('resolveAiFoodLookup escalates generic brand placeholders as brand_mismatch when brand intent is set', async () => {
+  for (const brand of ['Not a branded item', '   ']) {
+    resetAiLookupSessionCache();
+    const calls: string[] = [];
+
+    const result = await resolveAiFoodLookup({
+      entryName: 'heinz tomato ketchup sauce',
+      isOnline: true,
+      dependencies: {
+        searchLocal: async () => {
+          calls.push('local');
+          return [
+            {
+              id: 'local_placeholder',
+              name: 'Tomato Ketchup Sauce',
+              brand,
+              per100g: { calories: 112, protein: 1.3, carbs: 26, fats: 0.2 },
+            },
+          ] as FoodItem[];
+        },
+        searchCloud: async () => {
+          calls.push('cloud');
+          return {
+            foods: [
+              {
+                id: 'cloud_heinz',
+                name: 'Tomato Ketchup Sauce',
+                brand: 'Heinz',
+                per100g: { calories: 112, protein: 1.3, carbs: 26, fats: 0.2 },
+              },
+            ] as OnlineFood[],
+          };
+        },
+      },
+    });
+
+    assert.equal(result!.usedSource, FOOD_SEARCH_SOURCE.CLOUD);
+    assert.equal(result!.decision, 'try_cloud');
+    assert.equal(result!.decisionReason, 'cloud_better_match');
+    assert.equal(result!.escalationAttempted, true);
+    assert.equal(result!.escalationReason, 'brand_mismatch');
+    assert.deepEqual(calls, ['local', 'cloud']);
+
+    resetAiLookupSessionCache();
+    const offlineResult = await resolveAiFoodLookup({
+      entryName: 'heinz tomato ketchup sauce',
+      isOnline: false,
+      dependencies: {
+        searchLocal: async () =>
+          [
+            {
+              id: 'local_placeholder',
+              name: 'Tomato Ketchup Sauce',
+              brand,
+              per100g: { calories: 112, protein: 1.3, carbs: 26, fats: 0.2 },
+            },
+          ] as FoodItem[],
+        searchCloud: async () => ({ foods: [] }),
+      },
+    });
+
+    assert.equal(offlineResult!.decision, 'no_match');
+    assert.equal(offlineResult!.decisionReason, 'brand_mismatch');
+    assert.ok(
+      offlineResult!.matchScore >= 0.72 && offlineResult!.matchScore < 0.88
+    );
+  }
+});

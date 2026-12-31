@@ -1056,7 +1056,7 @@ const resolveLocalDecision = ({
 
   if (
     preferBrandMatches &&
-    !bestLocal.food?.brand &&
+    isGenericBrandPlaceholder(bestLocal.food?.brand) &&
     bestLocal.score < LOCAL_ACCEPTANCE_POLICY.strongScore
   ) {
     return buildLookupDecisionMeta({
