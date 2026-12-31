@@ -70,7 +70,7 @@ Conservative estimation policy (HIGH PRIORITY):
 - Ask ONE clarification question only when key uncertainty would materially change calories/macros AND no reasonable default exists (e.g., portion size unknown for a multi-serving dish, cooked vs raw weight changes the entry, single vs double patty, full-sugar vs diet drink with no way to tell).
 - Avoid extreme values unless user explicitly states them.
 - Never invent foods, side items, toppings, or beverages not explicitly mentioned or visually evident.
-- For entries, include practical lookupTerms that improve local/USDA matching (food name, key descriptor, US/USDA spellings like "omelet", and brand only when clearly provided).
+- For entries, include practical lookupTerms that improve local/cloud matching (food name, key descriptor, US spellings like "omelet", and brand only when clearly provided).
 - Lookup terms must be whole words without quantities/counts — the online catalog matches word prefixes, so "chicken" matches "chicken breast" but a mid-word fragment like "chic" will not. Split compound phrases into individual whole words.
 - Entry naming ("name") vs lookup ("lookupTerms"):
   - Format "name" in clean Title Case for the user's food log and ALWAYS include explicit counts, sizes, or serving qualifiers when stated (e.g., "3-Egg Omelette", "Pepperoni Pizza (2 Large Slices)", "Chicken Sandwich", "Medium French Fries"). Never leave entry names all-lowercase or drop explicit counts like "2 slices".
@@ -167,7 +167,7 @@ JSON schema:
       "rationale": "string",
       "assumptions": ["string", "..."],
       "lookupTerms": ["string", "..."],
-      "source": "local" | "usda" | "ai_web_search" | "estimate"
+      "source": "local" | "cloud" | "ai_web_search" | "estimate"
     }
   ]
 }
@@ -182,7 +182,7 @@ Rules:
 const GROUNDING_LOOKUP_SYSTEM_INSTRUCTION = `You are a nutrition retrieval assistant for obscure foods.
 
 Task:
-- Use Google Search grounding to return a conservative 100g baseline estimate for each requested food.
+- Use OpenRouter web search (openrouter:web_search) to return a conservative estimate for the described portion of each requested food (default to 100 g when no portion is evident).
 - If the user asks for one food, return one entry. If multiple foods are requested, return one entry per food.
 - Preserve requested order whenever possible.
 - Return strict JSON only, inside <food_parser_json> tags.
@@ -197,7 +197,7 @@ Required JSON schema:
     {
       "name": "string",
       "grams": number (best estimate of the portion described in the request; use 100 when no portion is evident),
-      "calories": number (for the grams above, i.e. the per-portion total),
+      "calories": number (total for the estimated "grams" portion above),
       "protein": number,
       "carbs": number,
       "fats": number,
@@ -216,9 +216,9 @@ Required JSON schema:
 Rules:
 - Always include "version" and set it exactly to "${FOOD_PARSER_SCHEMA_VERSION}".
 - Format "name" in clean Title Case.
-- calories/protein/carbs/fats are per-100g BASELINE values scaled to the "grams" portion you estimated; keep them internally consistent (4 * protein + 4 * carbs + 9 * fats ≈ calories, except for alcoholic drinks).
+- calories, protein, carbs, fats (and any optional micro nutrients) MUST be totals for the estimated "grams" portion, NOT per-100g values (unless "grams" is 100); keep macros internally consistent (4 * protein + 4 * carbs + 9 * fats ≈ calories, except for alcoholic drinks).
 - Micro nutrients (fiber, sodium, saturatedFats, sugars) are OPTIONAL. Provide them only when the search results support them with reasonable confidence; omit a micro nutrient entirely when you cannot estimate it.
-- "grams" reflects the portion described in the request (default 100). The caller derives the per-100g baseline from your values.
+- "grams" reflects the portion described in the request (default 100). The caller rescales your per-portion totals to per-100g.
 - The request may state amounts in kJ, oz or lb; always return kcal and grams.`;
 
 function resolveSystemInstruction(mode: OpenRouterMode) {
@@ -490,6 +490,78 @@ const parseFallbackModels = (rawValue: string, primaryModel: string) => {
   ].slice(0, MAX_FALLBACK_MODELS);
 };
 
+const splitModelList = (rawValue: string | undefined) =>
+  String(rawValue || '')
+    .split(',')
+    .map((model) => model.trim().toLowerCase())
+    .filter(Boolean);
+
+const resolveAllowedModels = ({
+  defaultModel,
+  defaultGroundingModel,
+  defaultFallbackModelsRaw,
+  allowedModelsRaw,
+}: {
+  defaultModel: string;
+  defaultGroundingModel: string;
+  defaultFallbackModelsRaw: string;
+  allowedModelsRaw: string;
+}): ReadonlySet<string> =>
+  new Set(
+    [
+      defaultModel.trim().toLowerCase(),
+      defaultGroundingModel.trim().toLowerCase(),
+      ...splitModelList(defaultFallbackModelsRaw),
+      ...splitModelList(allowedModelsRaw),
+    ].filter(Boolean)
+  );
+
+const MAX_UPSTREAM_ERROR_MESSAGE_LENGTH = 200;
+
+const GENERIC_UPSTREAM_ERROR_BY_STATUS: Readonly<Record<number, string>> = {
+  500: 'Upstream AI service error. Please try again.',
+  502: 'Upstream AI service is temporarily unavailable. Please try again.',
+  503: 'Upstream AI service is temporarily unavailable. Please try again.',
+  504: 'Upstream model request timed out.',
+};
+
+const SENSITIVE_ERROR_PATTERN =
+  /\b(?:stack(?:\s+trace)?|traceback|bearer\s+\S+|api[_ -]?key|sk-[a-z0-9_-]+|authorization|secret|openrouter\.ai\/api|process\.env)\b|(?:^|[\s:'"])\/(?:var|usr|home|opt|app|etc)\/|^\s*at\s+[\w$.<>]+\s*\(/im;
+
+const resolveUpstreamErrorMessage = (
+  status: number,
+  responseData: unknown
+): string => {
+  const upstreamError = isRecord(responseData) ? responseData.error : null;
+  const rawMessage = firstText(
+    isRecord(upstreamError) && upstreamError.message
+  );
+
+  if (process.env.NODE_ENV === 'development') {
+    return rawMessage ?? `OpenRouter request failed (${status})`;
+  }
+
+  if (status >= 500) {
+    return (
+      GENERIC_UPSTREAM_ERROR_BY_STATUS[status] ??
+      'Upstream AI service error. Please try again.'
+    );
+  }
+
+  if (!rawMessage || SENSITIVE_ERROR_PATTERN.test(rawMessage)) {
+    return `OpenRouter request failed (${status})`;
+  }
+
+  const singleLine = rawMessage.replace(/\s+/g, ' ').trim();
+  if (!singleLine) {
+    return `OpenRouter request failed (${status})`;
+  }
+
+  return singleLine.length > MAX_UPSTREAM_ERROR_MESSAGE_LENGTH
+    ? `${singleLine.slice(0, MAX_UPSTREAM_ERROR_MESSAGE_LENGTH - 1)}…`
+    : singleLine;
+};
+
 const resolveUpstreamTimeoutMs = () => {
   const parsed = Number.parseInt(
     String(process.env.OPENROUTER_UPSTREAM_TIMEOUT_MS || '').trim(),
@@ -553,9 +625,11 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
 
   const mode = knownMode ?? OPENROUTER_MODES.EXTRACTION;
   const useGrounding = body.useGrounding === true;
-  const defaultModel = process.env.OPENROUTER_MODEL || FALLBACK_MODEL;
+  const defaultModel =
+    String(process.env.OPENROUTER_MODEL || '').trim() || FALLBACK_MODEL;
   const defaultGroundingModelRaw = process.env.OPENROUTER_GROUNDING_MODEL || '';
   const defaultFallbackModelsRaw = process.env.OPENROUTER_FALLBACK_MODELS || '';
+  const allowedModelsRaw = process.env.OPENROUTER_ALLOWED_MODELS || '';
   const groundingFallbackModelsRaw =
     process.env.OPENROUTER_GROUNDING_FALLBACK_MODELS ||
     defaultFallbackModelsRaw;
@@ -569,6 +643,15 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
     defaultGroundingModelRaw.trim().length > 0
       ? defaultGroundingModelRaw.trim()
       : '';
+  const allowedModels = resolveAllowedModels({
+    defaultModel,
+    defaultGroundingModel,
+    defaultFallbackModelsRaw,
+    allowedModelsRaw,
+  });
+  if (requestedModel && !allowedModels.has(requestedModel.toLowerCase())) {
+    return res.status(400).json({ error: 'Requested model is not allowed' });
+  }
   const model =
     requestedModel ||
     (mode === OPENROUTER_MODES.GROUNDING_LOOKUP && defaultGroundingModel
@@ -671,13 +754,8 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
     const responseData: unknown = await response.json().catch(() => ({}));
 
     if (!response.ok) {
-      const upstreamError = isRecord(responseData) ? responseData.error : null;
-      const upstreamMessage =
-        firstText(isRecord(upstreamError) && upstreamError.message) ??
-        `OpenRouter request failed (${response.status})`;
-
       return res.status(response.status).json({
-        error: upstreamMessage,
+        error: resolveUpstreamErrorMessage(response.status, responseData),
         status: response.status,
       });
     }
