@@ -95,6 +95,7 @@ docs/agents/               # Topic guides (see below)
 | `ModalShell`, z-lanes, `useAnimatedModal`, lazy loading, keyboard, confirm modal | `docs/agents/modals.md` |
 | Looping 5-screen carousel, drag vars, `ScreenTabs`, `AppHeader`, back button | `docs/agents/carousel-and-navigation.md` |
 | `React.memo` contracts, Home Goal card, Activity heroes, Insights, Tracker header, Card Hints | `docs/agents/screens-and-cards.md` |
+| Workouts and Cardio cards: approved design, body figure, route, running track, future states | `docs/agents/activity-cards.md` |
 | 8 themes, tokens, elevation, display scale, motion, touch/mobile, units | `docs/agents/theme-and-units.md` |
 | Core BMR/TDEE/TEF/NEAT/EPOC/AT/cardio/training formulas & balance sign | `docs/agents/calculations.md` |
 | Calorie Breakdown, AT, Rolling Balance, Daily NEAT UIs (incl. known NEAT defect) | `docs/agents/energy-analytics-ui.md` |

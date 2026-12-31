@@ -60,8 +60,9 @@ The small bottom card hints (`Tap to browse every day`, `Workout hub ›`, `Tap 
 ### Activity Hero Cards (7-day telemetry)
 
 `ActivityScreen`'s three heroes share one grammar (order from `userData.activityHeroOrder`):
-- **Header row:** accent icon + title + today's one-line subtitle (session count + latest type, or "No workouts/cardio logged today"), with a primary **Log** button beside it that stops propagation so it opens the form rather than the hub.
-- **Workouts / Cardio body (`common/ActivitySessionCard.tsx`):** a rest day is one row, `Last 7d` + strip + caption, with no zeros. Once something is logged today the body becomes two columns: minutes with `Duration today`, and the strip with its caption underneath. The caption is `N this week · M min`, or `Last: <type> · <date>` with nothing in the last seven days. The new body fades in (`.activity-session-swap`) and the cards below glide to their place (`hooks/useStackGlide.ts`, transform only; add any new height-changing state to its key).
+- **Header row:** accent icon + title + one-line subtitle, with a primary icon button beside it (`Log workout` / `Log cardio` / step tracker) that stops propagation so it opens the form rather than the hub.
+- **Workouts / Cardio (`common/ActivitySessionCard.tsx`):** the latest session's main number over a picture of it (trained muscles, route, or running track). The design, its rules and what comes next are in `docs/agents/activity-cards.md`; read it before changing these cards.
+- **All three are one height,** through the shared header, padding, hint footer and `.activity-hero-body` in `src/index.css`. Keep the subtitles on one line.
 - **Steps body:** `LiveStepsCard` keeps its count, progress bar and weekly strip (`Last 7d`, `Avg N/d · x/7 goal`) and its health-connect/offline fallbacks.
 - **Footer (one-time card hint):** lifetime session count (or "View sessions & history") on the left, `Workout hub` / `Cardio hub` + chevron (Steps: `View step history` + `Steps hub` + chevron) on the right. On the card's first activation the whole footer collapses and the chevron relocates beside the card title (`activitySteps` / `activityWorkout` / `activityCardio`; see One-Time Card Hints). The Log button and step-tracker shortcut are nested actions and do not mark the hint. The whole card is a keyboard-accessible `role="button"` (`Enter` / `Space`), with the Log button as the only nested action.
 - **Steps hub (`StepsHubScreen`) is a day reader:** it opens on today, and tapping a bar in the week chart swaps the whole card to that day (a picked day that leaves the week falls back to today). Bars, progress and the 30-day grid follow Step Tracker's colours: `accent-green` at goal, `accent-blue` below. A missing day reads "No steps yet" / "No steps recorded" with `—` stats, never `0` (only a live reading of 0 shows `0`), and keeps the full layout so the card is the same height as a filled day; the connect button takes the stat row's place. Sync-off states replace today's reading only, so past days stay readable. **Day details** opens `ActivityDayModal` for the selected day, **Tracker** opens `StepTrackerModal`.
@@ -107,8 +108,8 @@ Screens also subscribe to the store directly with `shallow` selectors as a fallb
 ## Related Modules
 
 - `src/components/EnergyMap/common/ActivityHubView.tsx` — Shared in-tab Workout/Cardio hub view rendered under `ActivityScreen`'s top bar
-- `src/components/EnergyMap/common/ActivityBurnBand.tsx`, `ActivitySessionCard.tsx`, `DrillBar.tsx` — Activity bar's burn band, the Workouts/Cardio card, and the bar that closes the band
-- `src/hooks/useTodayEnergy.ts`, `src/hooks/useStackGlide.ts` — Shared today's breakdown; cards gliding after one changes height
+- `src/components/EnergyMap/common/ActivityBurnBand.tsx`, `ActivitySessionCard.tsx`, `ActivityScenes.tsx`, `DrillBar.tsx` — Activity bar's burn band, the Workouts/Cardio card, its pictures, and the bar that closes the band
+- `src/hooks/useTodayEnergy.ts`, `src/hooks/useRevealOnce.ts` — Shared today's breakdown; an entrance that waits until it is on screen
 - `src/components/EnergyMap/common/CardStatSplit.tsx` — Divided stat readout (two columns, or three with `middle`) + `CardStatMetric` (Insights / Ledger / Steps Hub)
 - `src/components/EnergyMap/screens/` — 5 carousel screens + `PhaseDetailScreen` + 3 in-tab Activity hubs (`StepsHubScreen`, `WorkoutHubScreen`, `CardioHubScreen`)
 - `src/hooks/useFirstFit.ts` — Measures the first child of a probe that fits its frame (`GoalPlanCard` layouts, burn legend)
