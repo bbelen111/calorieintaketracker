@@ -46,3 +46,11 @@ test('MainActivity registers every app plugin the JavaScript side asks for', () 
     assert.ok(source.includes(`'${name}'`), `${name} is not used`);
   }
 });
+
+test('AndroidManifest disables cloud backup for local health data', () => {
+  const manifest = readFileSync(
+    new URL('../../android/app/src/main/AndroidManifest.xml', import.meta.url),
+    'utf8'
+  );
+  assert.match(manifest, /<application\b[^>]*\bandroid:allowBackup="false"/);
+});
