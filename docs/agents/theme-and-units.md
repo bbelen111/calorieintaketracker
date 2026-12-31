@@ -178,7 +178,7 @@ Defined in `src/index.css` (`@utility` / `@layer components` blocks):
 - **Touch highlight:** Disabled globally (`-webkit-tap-highlight-color: transparent`).
 - **Icons:** 20px default size, 32px for section headers. Domain icons come from `constants/appearance/appIcons.ts`, generic controls from Lucide.
   - Pick an app icon by meaning (each export says what it stands for). Lucide `Flame` is only a streak, `Heart` only a favourite, `Scale` only portion units or a balance, and `Cookie` only the snack meal type.
-  - Add one with `createAppIcon`: outline paths on the 24px grid, stroke 2, round ends. It stays a `LucideIcon` with the `lucide` class, so the Density rule applies.
+  - Add one with `createAppIcon`: outline paths on the 24px grid, stroke 2, round ends. Its third argument takes solid paths, only for a detail too small to outline (the spark in `AiChatIcon`). It stays a `LucideIcon` with the `lucide` class, so the Density rule applies.
   - `tests/constants/appIcons.test.ts` fails if a fully replaced Lucide icon is imported again.
 
 ---

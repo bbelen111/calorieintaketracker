@@ -1,4 +1,5 @@
 import { createLucideIcon } from 'lucide-react';
+import type { IconNode } from 'lucide-react';
 
 /**
  * Energy Map's own icons, for the things the app is about. Generic controls
@@ -12,11 +13,27 @@ import { createLucideIcon } from 'lucide-react';
  * - The `em-` prefix keeps their class names apart from Lucide's own.
  * - Keep this file `.ts`: constants loaded by `node --test` import it.
  */
-const createAppIcon = (name: string, paths: readonly string[]) =>
-  createLucideIcon(
-    `em-${name}`,
-    paths.map((d, index) => ['path', { d, key: `${name}-${index}` }])
-  );
+const createAppIcon = (
+  name: string,
+  paths: readonly string[],
+  solidPaths: readonly string[] = []
+) =>
+  createLucideIcon(`em-${name}`, [
+    ...paths.map((d, index): IconNode[number] => [
+      'path',
+      { d, key: `${name}-${index}` },
+    ]),
+    // A detail too small to hold an outline is filled instead.
+    ...solidPaths.map((d, index): IconNode[number] => [
+      'path',
+      {
+        d,
+        fill: 'currentColor',
+        stroke: 'none',
+        key: `${name}-solid-${index}`,
+      },
+    ]),
+  ]);
 
 /** The Logbook tab and screen. */
 export const LogbookIcon = createAppIcon('logbook', [
@@ -73,10 +90,13 @@ export const TrainingIcon = createAppIcon('training', [
   'M2 10.5v3M22 10.5v3',
 ]);
 
-/** Cardio sessions. A favourite keeps the Lucide heart. */
+/**
+ * Cardio sessions: a heart with a beat running into it from the left. A
+ * favourite keeps the Lucide heart, and `HeartRateIcon` is split by its beat.
+ */
 export const CardioIcon = createAppIcon('cardio', [
-  'M8.2 5.3a4.7 4.7 0 0 1 5.7 1 4.7 4.7 0 0 1 6.7 6.2L15 18.8a1.5 1.5 0 0 1-2.2 0l-2.3-2.5',
-  'M3 9h5.5M4 13h3',
+  'M4 6.2A5 5 0 0 1 12 6.2 5 5 0 0 1 21 9.5c0 3.5-3 6.5-8 11.2a1.5 1.5 0 0 1-2 0L6.8 16.7',
+  'M1.8 12h4.7l2-3.3 3 6.3 1.8-3h2.2',
 ]);
 
 /** NEAT and its per-day override. */
@@ -155,8 +175,11 @@ export const PhaseIcon = createAppIcon('phase', [
   'M9.5 4.5c3-1.5 5.8 1.2 10.5 0-1.3 3.2-1.3 5.3 0 8.5-4.7 1.2-7.5-1.5-10.5 0z',
 ]);
 
-/** AI Chat: a speech bubble with a bite taken out. */
-export const AiChatIcon = createAppIcon('ai-chat', [
-  'M12.5 3a2.8 2.8 0 0 0 3.7 3.8 2.8 2.8 0 0 0 4.2 3.7A8.5 8.5 0 0 1 8.6 19.3L4 20.5l1.2-4.4A8.5 8.5 0 0 1 12.5 3z',
-  'M20 4.5h.01',
-]);
+/** AI Chat: a speech bubble with one spark in it. */
+export const AiChatIcon = createAppIcon(
+  'ai-chat',
+  ['M12 3a8.5 8.5 0 1 1-3.4 16.3L4 20.5l1.2-4.4A8.5 8.5 0 0 1 12 3z'],
+  [
+    'M12 6.3c.7 3.5 1.7 4.5 5.2 5.2-3.5.7-4.5 1.7-5.2 5.2-.7-3.5-1.7-4.5-5.2-5.2 3.5-.7 4.5-1.7 5.2-5.2z',
+  ]
+);
