@@ -35,6 +35,8 @@ export const useAnimatedModal = (
     }
   }, []);
 
+  useEffect(() => clearCloseTimeout, [clearCloseTimeout]);
+
   const open = useCallback(() => {
     clearCloseTimeout();
     phaseRef.current = 'open';
