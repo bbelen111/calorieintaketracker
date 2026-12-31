@@ -501,13 +501,14 @@ export const EnergyMapCalculator = () => {
   }, [hasSeenSwipeHint, markSwipeHintSeen]);
 
   const viewportRef = useRef<HTMLDivElement>(null);
-  const { headerRef, veilRef, coverScrollJump } = useScrollJumpCover();
+  const { headerRef, veilRef, coverScrollJump, screenChangeCover } =
+    useScrollJumpCover();
   const { currentScreen, visibleScreen, getSlideProps, handlers, goToScreen } =
     useSwipeableScreens(screenTabs.length, viewportRef, homeIndex, {
       loop: loopScreens,
       screenKeys: screenOrder,
       onSwipeStart: handleSwipeStart,
-      scrollPageTo: coverScrollJump,
+      screenChangeCover,
     });
 
   const handleTabSelect = useCallback(
@@ -2760,7 +2761,8 @@ export const EnergyMapCalculator = () => {
 
   return (
     <div
-      className="app-backdrop flex min-h-screen flex-col p-4 md:p-6"
+      // Clipped sideways for the header, which rides in with a screen.
+      className="app-backdrop flex min-h-screen flex-col overflow-x-clip p-4 md:p-6"
       style={{
         paddingTop: 'calc(var(--spacing) * 4 + var(--sat))',
         // The carousel viewport carries the bottom space, so it can be swiped
@@ -2770,8 +2772,8 @@ export const EnergyMapCalculator = () => {
         paddingRight: 'calc(var(--spacing) * 4 + var(--sar))',
       }}
     >
-      {/* The backdrop as it was before the page jumped to another scroll
-          position; useScrollJumpCover shows it for the crossfade. */}
+      {/* The backdrop of the scroll position the page is not at;
+          useScrollJumpCover blends it in and out around a jump. */}
       <div
         ref={veilRef}
         aria-hidden="true"
@@ -2882,9 +2884,11 @@ export const EnergyMapCalculator = () => {
           {/* Reaches the bottom of the page, so a short screen can be swiped
               from the space below it and the edge guards cover a longer
               neighbour's whole peek. */}
+          {/* No `active:` style that is inherited (a cursor, a colour): it restyles
+              all five screens as a finger lands and lifts. */}
           <div
             ref={viewportRef}
-            className="relative -mx-4 md:-mx-6 flex-1 overflow-x-clip touch-pan-y cursor-grab active:cursor-grabbing"
+            className="relative -mx-4 md:-mx-6 flex-1 overflow-x-clip touch-pan-y cursor-grab"
             style={{
               // Clears the floating glass tab bar. The value is derived from
               // ScreenTabs' own geometry so the two cannot drift apart.

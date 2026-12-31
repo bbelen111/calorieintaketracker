@@ -12,6 +12,7 @@ import {
 } from 'vitest';
 
 import { useSwipeableScreens } from './useSwipeableScreens.ts';
+import type { ScreenChangeCover } from './useScrollJumpCover.ts';
 import {
   CAROUSEL_SETTLE_MS,
   SCREEN_DRAG_DURATION_ANIMATED,
@@ -31,13 +32,20 @@ import {
   setMotionMode,
 } from '../utils/visuals/motionPreference.ts';
 
+const createCover = () => ({
+  start: vi.fn(),
+  follow: vi.fn(),
+  land: vi.fn(),
+  cancel: vi.fn(),
+});
+
 type CarouselApi = ReturnType<typeof useSwipeableScreens>;
 interface HarnessProps {
   onApi: (api: CarouselApi) => void;
   initialScreen?: number;
   loop?: boolean;
   screenKeys?: readonly string[];
-  scrollPageTo?: (top: number) => void;
+  screenChangeCover?: ScreenChangeCover;
 }
 
 const SCREEN_COUNT = 5;
@@ -49,13 +57,13 @@ const CarouselHarness = ({
   initialScreen = 2,
   loop,
   screenKeys,
-  scrollPageTo,
+  screenChangeCover,
 }: HarnessProps) => {
   const viewportRef = useRef(null);
   const api = useSwipeableScreens(SCREEN_COUNT, viewportRef, initialScreen, {
     loop,
     screenKeys,
-    scrollPageTo,
+    screenChangeCover,
   } as Parameters<typeof useSwipeableScreens>[3]);
 
   onApi(api);
@@ -287,59 +295,115 @@ describe('useSwipeableScreens', () => {
       window.scrollY = 0;
     });
 
-    const shiftOf = (view: ReturnType<typeof render>, index: number) =>
-      view.getByTestId(`slide-${index}`).style.translate ?? '';
-
-    it('opens the next screen at its top and holds the leaving one in place', () => {
+    it('opens the next screen at its top, and moves the page at the landing', () => {
       const { state, view } = mountCarousel();
       const viewport = view.getByTestId('viewport');
 
-      // While dragging, the neighbours are laid where they will land and the page
-      // has not moved.
       drag(viewport, 300, 160);
-      expect(shiftOf(view, 2)).toBe('');
-      expect(shiftOf(view, 3)).toBe('0 500px');
-      expect(scrollTo).not.toHaveBeenCalled();
-
       act(() => {
         fireEvent.mouseUp(viewport);
       });
-      expect(scrollTo).toHaveBeenCalledTimes(1);
-      expect(scrollTo).toHaveBeenCalledWith({ top: 0, behavior: 'instant' });
-      expect(shiftOf(view, 2)).toBe('0 -500px');
-      expect(shiftOf(view, 3)).toBe('');
+      // Page work in the release frame holds up the settle on a phone.
+      expect(scrollTo).not.toHaveBeenCalled();
 
       act(() => {
         vi.advanceTimersByTime(CAROUSEL_SETTLE_MS + 50);
       });
+      expect(scrollTo).toHaveBeenCalledTimes(1);
+      expect(scrollTo).toHaveBeenCalledWith({ top: 0, behavior: 'instant' });
       expect(state.api!.currentScreen).toBe(3);
-      expect(shiftOf(view, 2)).toBe('');
     });
 
-    it('does the same for a tab tap, through the caller scroll', () => {
-      const scrollPageTo = vi.fn();
-      const { state, view } = mountCarousel({ scrollPageTo });
+    it('does the same for a tab tap, through the cover', () => {
+      const cover = createCover();
+      const { state } = mountCarousel({ screenChangeCover: cover });
 
       act(() => {
         state.api!.goToScreen(4);
       });
-      expect(scrollPageTo).toHaveBeenCalledExactlyOnceWith(0);
+      expect(cover.start).toHaveBeenCalledExactlyOnceWith(500);
+      expect(cover.follow).toHaveBeenLastCalledWith(1, true);
+      expect(cover.land).not.toHaveBeenCalled();
+      act(() => {
+        vi.advanceTimersByTime(CAROUSEL_SETTLE_MS + 50);
+      });
+      expect(cover.land).toHaveBeenCalledOnce();
       expect(scrollTo).not.toHaveBeenCalled();
-      expect(shiftOf(view, 2)).toBe('0 -500px');
-      expect(shiftOf(view, 4)).toBe('');
     });
 
-    it('returns to the top when a swipe away is turned back mid-settle', () => {
+    it('lands at once when the finger is back early, and swipes on plainly', () => {
       const { state, view } = mountCarousel();
+      const viewport = view.getByTestId('viewport');
+
+      drag(viewport, 300, 160);
+      act(() => {
+        fireEvent.mouseUp(viewport);
+        vi.advanceTimersByTime(200);
+      });
+      expect(scrollTo).not.toHaveBeenCalled();
+      drag(viewport, 100, 240);
+      expect(window.scrollY).toBe(0);
+      release(viewport);
+
+      expect(state.api!.currentScreen).toBe(2);
+      expect(window.scrollY).toBe(0);
+    });
+
+    it('moves the cover with the finger, both ways, and turns it back', () => {
+      const cover = createCover();
+      const { view } = mountCarousel({ screenChangeCover: cover });
+      const viewport = view.getByTestId('viewport');
+
+      drag(viewport, 300, 263.2);
+      expect(cover.follow.mock.lastCall![0]).toBeCloseTo(0.1);
+      expect(cover.follow.mock.lastCall![1]).toBe(false);
+      act(() => {
+        fireEvent.mouseMove(viewport, { clientX: 336.8, clientY: 101 });
+        vi.advanceTimersByTime(20);
+      });
+      expect(cover.follow.mock.lastCall![0]).toBeCloseTo(-0.1);
 
       act(() => {
-        state.api!.goToScreen(3);
+        fireEvent.mouseUp(viewport);
       });
+      expect(cover.follow).toHaveBeenLastCalledWith(0, true);
+      cover.cancel.mockClear();
       act(() => {
-        state.api!.goToScreen(2);
+        vi.advanceTimersByTime(CAROUSEL_SETTLE_MS + 50);
       });
-      expect(shiftOf(view, 2)).toBe('');
-      expect(window.scrollY).toBe(0);
+      expect(cover.cancel).toHaveBeenCalledOnce();
+      expect(cover.land).not.toHaveBeenCalled();
+    });
+
+    it('never fades a slide, which would show the bare backdrop', () => {
+      const original = Element.prototype.animate;
+      const animate = vi.fn<(frames: Keyframe[]) => { cancel: () => void }>(
+        () => ({
+          cancel: () => {},
+        })
+      );
+      Element.prototype.animate =
+        animate as unknown as typeof Element.prototype.animate;
+      try {
+        const { view } = mountCarousel();
+        const viewport = view.getByTestId('viewport');
+        drag(viewport, 300, 160);
+        release(viewport);
+
+        // Only the screen that was left changes. It goes back to its top while it
+        // is past the edge, and then comes back into the peek sideways.
+        expect(animate.mock.calls.map(([frames]) => frames)).toEqual([
+          [
+            { translate: '0px 0px', easing: 'ease-out', offset: 0 },
+            { translate: '-20px 0px', offset: 0.7 },
+            { translate: '-20px 500px', offset: 0.7 },
+            { translate: '-20px 500px', offset: 1 },
+          ],
+          [{ translate: '-20px 0px' }, { translate: '0px 0px' }],
+        ]);
+      } finally {
+        Element.prototype.animate = original;
+      }
     });
 
     it('keeps the scroll when the swipe is rejected', () => {
@@ -351,7 +415,6 @@ describe('useSwipeableScreens', () => {
 
       expect(state.api!.currentScreen).toBe(2);
       expect(scrollTo).not.toHaveBeenCalled();
-      expect(shiftOf(view, 3)).toBe('');
     });
 
     it('keeps the scroll when the current tab is tapped', () => {
@@ -386,19 +449,29 @@ describe('useSwipeableScreens', () => {
       act(() => {
         state.api!.goToScreen(4);
       });
+      expect(sizing(view)).toEqual([2]);
+      act(() => {
+        vi.advanceTimersByTime(CAROUSEL_SETTLE_MS + 50);
+      });
       expect(sizing(view)).toEqual([4]);
     });
 
     it('changes only after the page has jumped to the top', () => {
       let sizingAtJump: number[] = [];
       const { state, view } = mountCarousel({
-        scrollPageTo: () => {
-          sizingAtJump = sizing(view);
+        screenChangeCover: {
+          ...createCover(),
+          land: () => {
+            sizingAtJump = sizing(view);
+          },
         },
       });
 
       act(() => {
         state.api!.goToScreen(3);
+      });
+      act(() => {
+        vi.advanceTimersByTime(CAROUSEL_SETTLE_MS + 50);
       });
       expect(sizingAtJump).toEqual([2]);
       expect(sizing(view)).toEqual([3]);

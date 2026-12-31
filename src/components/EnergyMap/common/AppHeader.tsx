@@ -175,6 +175,13 @@ const SwipeBar = ({ count, activeScreen, loop }: SwipeBarProps) => {
   );
 };
 
+const PILL_CROSSFADE = {
+  initial: { opacity: 0 },
+  animate: { opacity: 1 },
+  exit: { opacity: 0 },
+  transition: { duration: 0.2, ease: 'linear' },
+} as const;
+
 /**
  * Top header zone: compact uppercase time-of-day eyebrow + fused Bell|Settings
  * capsule above a tappable Cross-Screen Companion glass shortcut pill paired
@@ -602,49 +609,60 @@ export const AppHeader = ({
 
       {/* Row 2: 38px glass shortcut pill (bare icon tucked left + ›) + gliding swipe bar */}
       <div
-        className={`flex min-h-[38px] w-full items-center justify-between gap-2 overflow-hidden pl-3 pr-2.5 ${GLASS_PILL_CLASS}`}
-        style={
-          pill
-            ? {
-                backgroundImage: `linear-gradient(90deg, rgb(var(${pill.accentVar}) / 0.16) 0%, transparent 46%)`,
-              }
-            : undefined
-        }
+        className={`relative flex min-h-[38px] w-full items-center justify-between gap-2 overflow-hidden pl-3 pr-2.5 ${GLASS_PILL_CLASS}`}
       >
-        {pill ? (
-          <button
-            key={pill.key}
-            type="button"
-            data-testid="header-companion-pill"
-            onClick={pill.onClick}
-            disabled={!pill.onClick}
-            className={`header-stat-in flex min-w-0 flex-1 items-center gap-1.5 rounded-full py-2 text-left focus-ring focus-visible:-outline-offset-2 ${
-              pill.onClick
-                ? 'pressable-inline md:hover:brightness-110'
-                : 'cursor-default'
-            }`}
-          >
-            {StatIcon ? (
-              <StatIcon
-                size={15}
-                className={`shrink-0 ${pill.iconClass}`}
-                aria-hidden="true"
-              />
+        {/* The old line and its tint fade out under the new ones: the pill is in
+            view when a swipe is released, so it must never go empty. */}
+        <AnimatePresence initial={false}>
+          {pill ? (
+            <motion.span
+              key={pill.accentVar}
+              aria-hidden="true"
+              {...PILL_CROSSFADE}
+              className="pointer-events-none absolute inset-0"
+              style={{
+                backgroundImage: `linear-gradient(90deg, rgb(var(${pill.accentVar}) / 0.16) 0%, transparent 46%)`,
+              }}
+            />
+          ) : null}
+        </AnimatePresence>
+        <div className="relative grid min-w-0 flex-1">
+          <AnimatePresence initial={false}>
+            {pill ? (
+              <motion.button
+                key={pill.key}
+                {...PILL_CROSSFADE}
+                type="button"
+                data-testid="header-companion-pill"
+                onClick={pill.onClick}
+                disabled={!pill.onClick}
+                className={`col-start-1 row-start-1 flex min-w-0 items-center gap-1.5 rounded-full py-2 text-left focus-ring focus-visible:-outline-offset-2 ${
+                  pill.onClick
+                    ? 'pressable-inline md:hover:brightness-110'
+                    : 'cursor-default'
+                }`}
+              >
+                {StatIcon ? (
+                  <StatIcon
+                    size={15}
+                    className={`shrink-0 ${pill.iconClass}`}
+                    aria-hidden="true"
+                  />
+                ) : null}
+                <span className="truncate text-[11.5px] font-semibold tabular-nums text-foreground">
+                  {pill.text}
+                </span>
+                {pill.onClick ? (
+                  <ChevronRight
+                    size={13}
+                    className="shrink-0 -ml-0.5 text-muted/60"
+                    aria-hidden="true"
+                  />
+                ) : null}
+              </motion.button>
             ) : null}
-            <span className="truncate text-[11.5px] font-semibold tabular-nums text-foreground">
-              {pill.text}
-            </span>
-            {pill.onClick ? (
-              <ChevronRight
-                size={13}
-                className="shrink-0 -ml-0.5 text-muted/60"
-                aria-hidden="true"
-              />
-            ) : null}
-          </button>
-        ) : (
-          <span className="flex-1" />
-        )}
+          </AnimatePresence>
+        </div>
 
         <SwipeBar
           count={screenCount}
