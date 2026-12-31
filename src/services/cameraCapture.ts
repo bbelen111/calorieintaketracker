@@ -104,7 +104,8 @@ export const setTorch = async (track: MediaStreamTrack, enabled: boolean) => {
 const drawToCanvas = (
   source: CanvasSource,
   crop: CropRect,
-  size: { width: number; height: number }
+  size: { width: number; height: number },
+  backgroundColor?: string
 ) => {
   const canvas = document.createElement('canvas');
   canvas.width = size.width;
@@ -112,6 +113,10 @@ const drawToCanvas = (
   const context = canvas.getContext('2d');
   if (!context) {
     throw new Error('Canvas is unavailable');
+  }
+  if (backgroundColor) {
+    context.fillStyle = backgroundColor;
+    context.fillRect(0, 0, size.width, size.height);
   }
   context.drawImage(
     source,
@@ -238,7 +243,8 @@ export const compressImageFileToBudget = async (
     frame = drawToCanvas(
       decoded.source,
       crop,
-      fitWithinMaxEdge(decoded.width, decoded.height, ENCODE_STEPS[0].maxEdge)
+      fitWithinMaxEdge(decoded.width, decoded.height, ENCODE_STEPS[0].maxEdge),
+      '#ffffff'
     );
   } finally {
     decoded.cleanup();

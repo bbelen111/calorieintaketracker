@@ -267,7 +267,7 @@ The store's canonical fields (computed via `deriveState`) are:
 src/
 ├─ components/EnergyMap/
 │   ├─ EnergyMapCalculator.tsx    # Main orchestrator
-│   ├─ modals/                     # 75 modal components (6 subfolders) + 6 section modules + 3 calendar helper modules + 8 panel helpers
+│   ├─ modals/                     # 131 non-spec .tsx files across 8 subfolders (88 *Modal.tsx, 17 fullscreen/panels/, 13 common/ helpers, 6 fullscreen/ sections/helpers, 3 phases/ helpers, 2 layers/, 1 forms/ section, 1 pickers/ helper) + 5 .ts type/helper modules
 │   │   ├─ fullscreen/             # WeightTracker, BodyFatTracker, StepTracker, CalorieMap, CalorieStats, Settings,
 │   │   │                          #   FoodSearch, Notifications, AdaptiveThermogenesis, RollingEnergyBalance, ...
 │   │   │   └─ panels/             # FoodSearch sub-panels (chat, results, favourites, meal preview,

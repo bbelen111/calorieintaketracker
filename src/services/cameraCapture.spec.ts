@@ -16,9 +16,30 @@ const viewport = { viewportWidth: 320, viewportHeight: 240 };
 // jsdom has no canvas: record what is drawn and hand back blobs of chosen sizes.
 const stubCanvas = (blobSizes: number[]) => {
   const drawImage = vi.fn();
-  vi.spyOn(window.HTMLCanvasElement.prototype, 'getContext').mockReturnValue({
-    drawImage,
-  } as unknown as RenderingContext);
+  const fillRect = vi.fn();
+  const operations: string[] = [];
+  let fillStyle = '';
+  const fillStyleHistory: string[] = [];
+  const context = {
+    drawImage: (...args: unknown[]) => {
+      operations.push('drawImage');
+      drawImage(...args);
+    },
+    fillRect: (...args: unknown[]) => {
+      operations.push(`fillRect:${fillStyle}`);
+      fillRect(...args);
+    },
+    get fillStyle() {
+      return fillStyle;
+    },
+    set fillStyle(value: string) {
+      fillStyle = value;
+      fillStyleHistory.push(value);
+    },
+  };
+  vi.spyOn(window.HTMLCanvasElement.prototype, 'getContext').mockReturnValue(
+    context as unknown as RenderingContext
+  );
   const encodes: {
     width: number;
     height: number;
@@ -32,7 +53,7 @@ const stubCanvas = (blobSizes: number[]) => {
       callback(new Blob([new Uint8Array(size)], { type }));
     }
   );
-  return { drawImage, encodes };
+  return { drawImage, fillRect, fillStyleHistory, operations, encodes };
 };
 
 const stubImageDecode = ({
@@ -112,13 +133,14 @@ describe('captureMealPhoto', () => {
   });
 
   it('crops to the visible region and returns a JPEG file', async () => {
-    const { drawImage, encodes } = stubCanvas([1000]);
+    const { drawImage, fillRect, encodes } = stubCanvas([1000]);
 
     const file = await captureMealPhoto(video, viewport);
 
     expect(file).toBeInstanceOf(File);
     expect(file.type).toBe('image/jpeg');
     expect(file.name).toMatch(/^meal-photo-\d+\.jpg$/);
+    expect(fillRect).not.toHaveBeenCalled();
     expect(drawImage).toHaveBeenCalledWith(
       video,
       0,
@@ -226,6 +248,33 @@ describe('compressImageFileToBudget', () => {
     }
 
     expect(revokeObjectURL).toHaveBeenCalledTimes(3);
+  });
+
+  it('fills a white background before drawing transparent PNG and WebP files', async () => {
+    const { restore } = stubImageDecode({
+      width: 2000,
+      height: 1500,
+    });
+    restoreImage = restore;
+
+    for (const [name, mimeType] of [
+      ['nutrition-label.png', 'image/png'],
+      ['nutrition-label.webp', 'image/webp'],
+    ] as const) {
+      const { drawImage, fillRect, fillStyleHistory, operations } = stubCanvas([
+        42000,
+      ]);
+      const largeFile = new File([new Uint8Array(500 * 1024)], name, {
+        type: mimeType,
+      });
+
+      await compressImageFileToBudget(largeFile);
+
+      expect(fillStyleHistory).toEqual(['#ffffff']);
+      expect(fillRect).toHaveBeenCalledWith(0, 0, 1024, 768);
+      expect(drawImage).toHaveBeenCalledTimes(1);
+      expect(operations).toEqual(['fillRect:#ffffff', 'drawImage']);
+    }
   });
 
   it('rejects when canvas 2d context is unavailable', async () => {
