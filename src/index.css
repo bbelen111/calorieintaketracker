@@ -2683,7 +2683,15 @@
   /* The graph in an Insights trend row (common/InsightSparkline.tsx). It is
      stretched to the room it has, so its lines must not scale with it. */
   .insight-sparkline {
-    height: 3.85rem;
+    min-height: 3.85rem;
+  }
+
+  /* A light shadow in the card's own colour, so the words stay readable where
+     the graph starts behind them. */
+  .insight-trend-words {
+    text-shadow:
+      0 1px 2px rgb(var(--surface)),
+      0 1px 5px rgb(var(--surface) / 0.6);
   }
 
   /* The first reading sits 5% in, so the line starts from nothing. */

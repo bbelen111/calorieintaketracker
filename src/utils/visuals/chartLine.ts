@@ -24,7 +24,7 @@ export const CHART_LINE_WIDTH = { screen: 3, card: 2.5 } as const;
 /** Drawn at this size, then stretched to the room beside the words. */
 export const INSIGHT_SPARKLINE = {
   width: 160,
-  height: 52,
+  height: 80,
   padding: 8,
 } as const;
 

@@ -701,32 +701,38 @@ function MeasurementTrendSection({
       </div>
 
       {hasTrend ? (
-        <div ref={trendRef} className="mt-3">
+        // The words take what they need, the graph the rest. For room to show its
+        // shape it also rises beside the label and starts, faded, behind the words.
+        <div
+          ref={trendRef}
+          className="mt-3 grid grid-cols-[fit-content(56%)_minmax(0,1fr)] gap-x-4 gap-y-1"
+        >
           <p
-            className={`text-xl font-semibold flex items-center gap-1.5 ${trendToneClass}`}
+            className={`insight-trend-words relative z-10 col-span-2 col-start-1 row-start-1 text-xl font-semibold flex items-center gap-1.5 ${trendToneClass}`}
           >
             <TrendIcon direction={trend.direction} size={20} />
             {trend.label}
           </p>
-          {/* The words take what they need, the graph all that is left. */}
-          <div className="mt-1 flex items-center gap-4">
-            <div className="max-w-[56%] shrink-0 self-start">
-              {badge && (
-                <span
-                  className={`mb-1.5 inline-flex items-center rounded-full px-2.5 py-0.5 text-sm font-semibold ${badge.className}`}
-                >
-                  {badge.text}
-                </span>
-              )}
-              <p className="text-balance text-muted text-sm">
-                <span className="font-bold text-foreground">
-                  {weeklyRateText}
-                </span>
-                {rateContext}
-              </p>
-            </div>
-            <InsightSparkline sparkline={sparkline} color={lineColor} />
+          <div className="relative z-10 col-start-1 row-start-2">
+            {badge && (
+              <span
+                className={`mb-1.5 inline-flex items-center rounded-full px-2.5 py-0.5 text-sm font-semibold ${badge.className}`}
+              >
+                {badge.text}
+              </span>
+            )}
+            <p className="insight-trend-words text-balance text-muted text-sm">
+              <span className="font-bold text-foreground">
+                {weeklyRateText}
+              </span>
+              {rateContext}
+            </p>
           </div>
+          <InsightSparkline
+            sparkline={sparkline}
+            color={lineColor}
+            className="col-start-2 row-span-2 row-start-1 -ml-9"
+          />
         </div>
       ) : entryCount === 0 ? (
         <p className="mt-3 text-muted text-sm">{emptyDescription}</p>

@@ -15,6 +15,8 @@ interface InsightSparklineProps {
     guidePoints?: readonly ChartPoint[];
   };
   color: string;
+  /** Its place in the row. */
+  className?: string;
 }
 
 /**
@@ -25,6 +27,7 @@ interface InsightSparklineProps {
 export const InsightSparkline = ({
   sparkline: { pathData, areaPath, coordinates, guidePoints = [] },
   color,
+  className = '',
 }: InsightSparklineProps) => {
   const { ref, isRevealed } = useRevealOnce();
   const latest = coordinates[coordinates.length - 1];
@@ -37,7 +40,7 @@ export const InsightSparkline = ({
       aria-hidden="true"
       data-testid="insight-sparkline"
       data-revealed={isRevealed}
-      className="insight-sparkline relative min-w-0 flex-1"
+      className={`insight-sparkline relative min-w-0 ${className}`}
     >
       {/* The frame slides open while the lines slide back, so they stand still. */}
       <div className="insight-sparkline-frame absolute inset-0 overflow-hidden">

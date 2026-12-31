@@ -120,7 +120,8 @@ export const createBodyFatSparklinePoints = (
   const max = Math.max(...values);
   let range = max - min;
 
-  const minVisibleRange = 1;
+  // % - small, because a week of body fat rarely moves more than this
+  const minVisibleRange = 0.5;
   let effectiveMin = min;
   let effectiveMax = max;
 
