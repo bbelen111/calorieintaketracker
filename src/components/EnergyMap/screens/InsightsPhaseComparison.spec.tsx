@@ -104,7 +104,7 @@ describe('InsightsScreen compared with a phase', () => {
     expect(screen.getByText(/, plan -0\.6/)).toBeInTheDocument();
   });
 
-  it('measures over 14 days and opens the matching tracker view', () => {
+  it('measures over 14 days and opens the tracker on what it compares with', () => {
     const { onOpenWeightTracker } = renderScreen();
     openPopover();
     fireEvent.click(screen.getByRole('button', { name: '14 days' }));
@@ -113,7 +113,11 @@ describe('InsightsScreen compared with a phase', () => {
     ).toBeInTheDocument();
 
     fireEvent.click(screen.getByText('Weight'));
-    expect(onOpenWeightTracker).toHaveBeenCalledWith({ view: '30d' });
+    expect(onOpenWeightTracker).toHaveBeenLastCalledWith({ view: 'phase' });
+
+    fireEvent.click(screen.getByRole('switch', { name: 'Compare with phase' }));
+    fireEvent.click(screen.getByText('Weight'));
+    expect(onOpenWeightTracker).toHaveBeenLastCalledWith({ view: '30d' });
   });
 
   it('has no phase switch and no plan without a running phase', () => {

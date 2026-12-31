@@ -108,8 +108,17 @@ describe('WeightTrackerModal with a running phase', () => {
     }
   });
 
+  it('opens on the Phase tab, which comes first', () => {
+    renderTracker();
+    expect(tab('Phase')).toHaveAttribute('aria-pressed', 'true');
+    expect(
+      tab('Phase').compareDocumentPosition(tab('7 Days')) &
+        Node.DOCUMENT_POSITION_FOLLOWING
+    ).toBeTruthy();
+  });
+
   it('goes back to the goal while the comparison is off, and keeps the Phase tab', () => {
-    renderTracker({ offFor: CUT.id });
+    renderTracker({ offFor: CUT.id, openOn: { view: '7d' } });
     expect(screen.queryByTestId('tracker-plan-line')).toBeNull();
     expect(screen.getByText(/^Goal: Lose/)).toBeInTheDocument();
 
@@ -125,6 +134,11 @@ describe('WeightTrackerModal with a running phase', () => {
     expect(screen.getByText('Day 36 of 69')).toBeInTheDocument();
     expect(screen.getByText('Forecast')).toBeInTheDocument();
     expect(screen.getByText('Target 76.0 kg')).toBeInTheDocument();
+    // Page text, not SVG text, so the names follow the Text size setting.
+    for (const name of screen.getAllByTestId('chart-name')) {
+      expect(name).toBeInstanceOf(HTMLElement);
+      expect(name).toHaveClass('text-[12px]');
+    }
 
     fireEvent.click(screen.getByRole('button', { name: /Open phase/ }));
     expect(onOpenPhase).toHaveBeenCalledWith(CUT.id);

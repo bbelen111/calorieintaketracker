@@ -40,6 +40,7 @@ import {
   ChartForecastLine,
   ChartGrid,
   ChartLine,
+  ChartName,
   ChartPlanLine,
   ChartPoint,
 } from '../../common/ChartLine.tsx';
@@ -341,26 +342,21 @@ export const WeightPhaseChart = ({
               ))}
               <ChartGrid lines={ticks.map(({ y }) => y)} width={width} />
               {targetY !== null && (
-                <>
-                  <line
-                    x1={0}
-                    x2={width}
-                    y1={targetY}
-                    y2={targetY}
-                    className="stroke-muted"
-                  />
-                  <text
-                    x={10}
-                    y={targetY - 7}
-                    fontSize={12}
-                    className="fill-muted font-semibold"
-                  >
-                    Target {bodyWeight.format(targetWeight, { fixed: 1 })}
-                  </text>
-                </>
+                <line
+                  x1={0}
+                  x2={width}
+                  y1={targetY}
+                  y2={targetY}
+                  className="stroke-muted"
+                />
               )}
               <ChartPlanLine points={plan} />
             </svg>
+            {targetY !== null && (
+              <ChartName x={10} y={targetY - 7}>
+                Target {bodyWeight.format(targetWeight, { fixed: 1 })}
+              </ChartName>
+            )}
             <div className="phase-chart-frame pointer-events-none absolute inset-0 overflow-hidden">
               <svg
                 width={width}
@@ -393,29 +389,25 @@ export const WeightPhaseChart = ({
                   ))}
               </svg>
             </div>
+            <div className="phase-chart-now pointer-events-none absolute inset-0">
+              {chart.labels.map((label) => (
+                <ChartName
+                  key={label.text}
+                  x={label.x}
+                  y={label.y}
+                  anchor={label.anchor}
+                  color={label.text === 'Plan' ? undefined : color}
+                >
+                  {label.text}
+                </ChartName>
+              ))}
+            </div>
             <svg
               width={width}
               height={height}
               aria-hidden="true"
               className="phase-chart-now pointer-events-none absolute inset-0"
             >
-              {chart.labels.map((label) => (
-                <text
-                  key={label.text}
-                  x={label.x}
-                  y={label.y}
-                  textAnchor={label.anchor}
-                  // A clear edge: the target line can run behind a name.
-                  stroke="rgb(var(--surface))"
-                  strokeWidth={4}
-                  paintOrder="stroke"
-                  fontSize={12}
-                  fill={label.text === 'Plan' ? 'rgb(var(--muted))' : color}
-                  className="font-semibold transition-colors duration-300"
-                >
-                  {label.text}
-                </text>
-              ))}
               {latest && (
                 <ChartEndPoint
                   x={latest.x}

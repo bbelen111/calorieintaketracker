@@ -1195,7 +1195,9 @@ export const InsightsScreen = memo(function InsightsScreen({
             trendHint={weightTrendHint}
             sparkline={sparkline}
             onOpen={() =>
-              onOpenWeightTracker?.({ view: trendDays === 14 ? '30d' : '7d' })
+              onOpenWeightTracker?.({
+                view: compared ? 'phase' : trendDays === 14 ? '30d' : '7d',
+              })
             }
           />
         </div>
