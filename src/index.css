@@ -2114,6 +2114,19 @@
     transform-origin: center center;
   }
 
+  /* A fullscreen sheet keeps its layer until it closes: moving it to new layers as
+     the entrance ended left parts of it undrawn for a frame. Its size follows the
+     screen, not its content. The values are those of its entrance. */
+  .modal-content.w-screen.h-screen[data-modal-phase='entered']:not(.closing) {
+    will-change: transform, opacity;
+  }
+
+  .modal-content.modal-content-fade.w-screen.h-screen[data-modal-phase='entered']:not(
+      .closing
+    ) {
+    will-change: opacity;
+  }
+
   /* Under a fullscreen sheet at rest (utils/visuals/modalCover.ts): not drawn, so
      it takes none of the tile memory the next sheet needs. */
   [data-covered] {

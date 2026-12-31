@@ -29,6 +29,7 @@ import {
   wrapSlideOffset,
 } from '../utils/visuals/carouselLoop.ts';
 import { publishCarouselDragVars } from '../utils/visuals/carouselDragVars.ts';
+import { setCarouselMoving } from '../utils/visuals/carouselRest.ts';
 import { jumpPageTo } from './useScrollJumpCover.ts';
 import type {
   MouseEvent as ReactMouseEvent,
@@ -310,6 +311,7 @@ export const useSwipeableScreens = (
     }
     demoteTimerIdRef.current = window.setTimeout(() => {
       demoteTimerIdRef.current = null;
+      setCarouselMoving(false);
       slideElementsRef.current.forEach((element, index) => {
         if (element) {
           element.style.willChange = '';
@@ -332,6 +334,7 @@ export const useSwipeableScreens = (
 
       if (isCarouselMoving) {
         cancelSlideDemotion();
+        setCarouselMoving(true);
       } else {
         scheduleSlideDemotion();
       }
@@ -836,6 +839,7 @@ export const useSwipeableScreens = (
       cancelPendingDragFrame();
       cancelSettleAnimation();
       cancelSlideDemotion();
+      setCarouselMoving(false);
     },
     [cancelPendingDragFrame, cancelSettleAnimation, cancelSlideDemotion]
   );

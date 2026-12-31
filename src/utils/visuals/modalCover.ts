@@ -11,7 +11,13 @@ import type { ModalId } from './modalStack.ts';
  * the layout, so a covered screen keeps its scroll and nothing in it is restyled.
  * It is written straight to the elements, so that a sheet that starts to close has
  * the app behind it in that same frame.
+ *
+ * Hiding waits until no sheet has opened or closed for `COVER_DELAY_MS`: it changes
+ * the layers of the page, and together with the end of an entrance that made the
+ * sheet itself flicker.
  */
+export const COVER_DELAY_MS = 500;
+
 interface ModalLayer {
   element: HTMLElement;
   zIndex: number;
@@ -19,20 +25,30 @@ interface ModalLayer {
 }
 
 const layers = new Map<ModalId, ModalLayer>();
-
-const setCovered = (element: HTMLElement | null, isCovered: boolean): void => {
-  element?.toggleAttribute('data-covered', isCovered);
-};
+let hideTimer: ReturnType<typeof setTimeout> | undefined;
 
 const syncCovered = (): void => {
   let coverZIndex = -Infinity;
   layers.forEach((layer) => {
     if (layer.covers) coverZIndex = Math.max(coverZIndex, layer.zIndex);
   });
-  setCovered(document.getElementById('root'), coverZIndex > -Infinity);
+
+  const covered: Element[] = [];
+  const place = (element: Element | null, isCovered: boolean): void => {
+    if (isCovered && element) covered.push(element);
+    else element?.removeAttribute('data-covered');
+  };
+  place(document.getElementById('root'), coverZIndex > -Infinity);
   layers.forEach((layer) => {
-    setCovered(layer.element, layer.zIndex < coverZIndex);
+    place(layer.element, layer.zIndex < coverZIndex);
   });
+
+  clearTimeout(hideTimer);
+  if (covered.length > 0) {
+    hideTimer = setTimeout(() => {
+      covered.forEach((element) => element.setAttribute('data-covered', ''));
+    }, COVER_DELAY_MS);
+  }
 };
 
 export const addModalLayer = (

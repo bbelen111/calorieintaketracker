@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { ModalShell } from './ModalShell.tsx';
 import { CapacitorMock } from '../../../tests/mocks/capacitor.ts';
+import { COVER_DELAY_MS } from '../../../utils/visuals/modalCover.ts';
 import { closeTopmostStackedModal } from '../../../utils/visuals/modalStack.ts';
 import {
   resetMotionMode,
@@ -480,7 +481,10 @@ describe('ModalShell entrance lifecycle', () => {
     flushNextFrame();
     flushNextFrame();
     expect(isHidden()).toBe(false);
+    vi.useFakeTimers();
     dispatchAnimationEnd(contentNode()!);
+    vi.advanceTimersByTime(COVER_DELAY_MS);
+    vi.useRealTimers();
     expect(isHidden()).toBe(true);
 
     rerender(shell(true));
@@ -498,7 +502,10 @@ describe('ModalShell entrance lifecycle', () => {
 
     flushNextFrame();
     flushNextFrame();
+    vi.useFakeTimers();
     dispatchAnimationEnd(contentNode()!);
+    vi.advanceTimersByTime(COVER_DELAY_MS);
+    vi.useRealTimers();
     expect(contentNode()).toHaveAttribute('data-modal-phase', 'entered');
     expect(root.hasAttribute('data-covered')).toBe(false);
 
