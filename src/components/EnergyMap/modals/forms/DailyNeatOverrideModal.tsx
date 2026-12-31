@@ -36,6 +36,8 @@ const PRESET_ICON_BY_KEY: Record<string, LucideIcon> = {
   intense: Hammer,
 };
 
+const CLEAR_OVERRIDE_KEY = '__use_settings_default__';
+
 const DAY_LABEL = {
   training: 'Training Day',
   rest: 'Rest Day',
@@ -210,10 +212,12 @@ export const DailyNeatOverrideModal = ({
         <button
           type="button"
           onClick={() =>
-            setSelectedKey(selectedKey === 'default' ? null : 'default')
+            setSelectedKey(
+              selectedKey === CLEAR_OVERRIDE_KEY ? null : CLEAR_OVERRIDE_KEY
+            )
           }
           className={`w-full p-4 rounded-xl border-2 transition-all text-left flex items-start gap-4 focus-ring pressable-card ${
-            selectedKey === 'default'
+            selectedKey === CLEAR_OVERRIDE_KEY
               ? 'bg-primary border-primary/70 text-primary-foreground shadow-lg md:hover:brightness-110'
               : 'bg-surface-highlight border-border text-foreground md:hover:border-accent-blue/50'
           }`}
