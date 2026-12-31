@@ -224,6 +224,8 @@ export const TrainingFavouritesModal = ({
     }
   }, [isConfirmClosing, isConfirmOpen]);
 
+  if (!isOpen) return null;
+
   return (
     <ModalShell
       isOpen={isOpen}

@@ -50,14 +50,13 @@ describe('TabDrillContainer', () => {
 
     // The old view starts leaving first; the new one mounts a frame later.
     expect(rootNode.parentElement).toHaveClass('tab-drill-exit-forward');
-    expect(rootNode.parentElement).toHaveAttribute('inert');
+    expect(rootNode.parentElement).toHaveAttribute('aria-hidden', 'true');
     expect(screen.queryByText('Detail view 1')).toBeNull();
     drawFrame();
 
     const exiting = container.querySelector('[data-drill-exiting="true"]');
     expect(exiting).toBeInTheDocument();
     expect(exiting).toHaveAttribute('aria-hidden', 'true');
-    expect(exiting).toHaveAttribute('inert');
     expect(exiting).toHaveClass('tab-drill-exit-forward');
     expect(exiting!.contains(rootNode)).toBe(true);
 
@@ -107,6 +106,41 @@ describe('TabDrillContainer', () => {
     // Exiting layer cleans up automatically after the fallback timer
     settle();
     expect(container.querySelector('[data-drill-exiting]')).toBeNull();
+  });
+
+  it('drops the focus with the leaving view, and never restyles it whole', () => {
+    vi.useFakeTimers();
+    const { container, rerender } = render(
+      <TabDrillContainer isDetail={false} viewKey="root">
+        <button type="button">Open</button>
+      </TabDrillContainer>
+    );
+    screen.getByText('Open').focus();
+    rerender(view('steps'));
+    expect(document.body).toHaveFocus();
+    drawFrame();
+    // `inert` and `pointer-events` inherit: every element in the view pays.
+    const exiting = container.querySelector('[data-drill-exiting]');
+    expect(exiting).not.toHaveAttribute('inert');
+    expect(exiting).not.toHaveClass('pointer-events-none');
+  });
+
+  it('marks the cards the entrance plays on', () => {
+    vi.useFakeTimers();
+    const { rerender } = render(view('root'));
+    rerender(
+      <TabDrillContainer isDetail viewKey="steps">
+        <div>
+          <section>
+            <p>Card</p>
+          </section>
+        </div>
+      </TabDrillContainer>
+    );
+    drawFrame();
+    const text = screen.getByText('Card');
+    expect(text.parentElement).toHaveAttribute('data-drill-card');
+    expect(text).not.toHaveAttribute('data-drill-card');
   });
 
   it('leaves the cards their own rise when the page stays where it is', () => {

@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 
 interface DrillBarProps {
@@ -8,6 +8,9 @@ interface DrillBarProps {
   band: ReactNode;
   children: ReactNode;
 }
+
+/** Past the band's own motion (`--drill-bar-move` in index.css). */
+const BAND_SHUT_MS = 500;
 
 /**
  * A tab's header card with a band that closes on a drill-down, like a drawer.
@@ -24,6 +27,16 @@ interface DrillBarProps {
  */
 export const DrillBar = ({ isCollapsed, band, children }: DrillBarProps) => {
   const bandRef = useRef<HTMLDivElement>(null);
+  // `inert` restyles the whole band, so it waits until the switch is over. On the
+  // way back the band has to answer at once.
+  const [isShut, setIsShut] = useState(isCollapsed);
+  if (isShut && !isCollapsed) setIsShut(false);
+
+  useEffect(() => {
+    if (!isCollapsed) return undefined;
+    const timer = window.setTimeout(() => setIsShut(true), BAND_SHUT_MS);
+    return () => window.clearTimeout(timer);
+  }, [isCollapsed]);
 
   useLayoutEffect(() => {
     const element = bandRef.current;
@@ -68,8 +81,8 @@ export const DrillBar = ({ isCollapsed, band, children }: DrillBarProps) => {
         </div>
         <div className="drill-bar-clip overflow-hidden">
           <div
-            aria-hidden={isCollapsed}
-            inert={isCollapsed ? '' : undefined}
+            aria-hidden={isShut}
+            inert={isShut ? '' : undefined}
             className="drill-bar-band px-6 pt-2 pb-5"
           >
             {band}

@@ -93,6 +93,8 @@ export const AgePickerModal = ({
     onSave?.(selectedAge);
   }, [onSave, selectedAge]);
 
+  if (!isOpen) return null;
+
   return (
     <ModalShell
       isOpen={isOpen}

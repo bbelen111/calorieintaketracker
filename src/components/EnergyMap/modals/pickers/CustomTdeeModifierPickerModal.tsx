@@ -136,6 +136,8 @@ export const CustomTdeeModifierPickerModal = ({
     onSave?.(selectedValue === 0 ? 0 : selectedValue);
   }, [onSave, selectedValue]);
 
+  if (!isOpen) return null;
+
   return (
     <ModalShell
       isOpen={isOpen}

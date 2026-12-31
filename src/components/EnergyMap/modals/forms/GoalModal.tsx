@@ -128,6 +128,8 @@ export const GoalModal = ({
     ? `${activeImpact.fromKey}->${activeImpact.toKey}`
     : 'empty';
 
+  if (!isOpen) return null;
+
   return (
     <ModalShell
       isOpen={isOpen}

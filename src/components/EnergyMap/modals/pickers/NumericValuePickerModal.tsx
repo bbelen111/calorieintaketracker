@@ -179,6 +179,8 @@ export const NumericValuePickerModal = ({
     onSave?.(selectedValue);
   }, [onSave, selectedValue]);
 
+  if (!isOpen) return null;
+
   return (
     <ModalShell
       isOpen={isOpen}

@@ -80,6 +80,10 @@ const joinClasses = (...classes: string[]) => classes.filter(Boolean).join(' ');
  * before the new view mounts: this tab alone sets the page's height, so a shorter
  * view makes the browser pull the scroll up at once.
  *
+ * A leaving view is not `inert`: that restyles everything in it, which froze the
+ * tap for ~100ms on a phone. `.tab-drill-exit-*` puts a layer over it instead. For
+ * the same reason the entrance is styled through `data-drill-card` (index.css).
+ *
  * `flow-root` keeps a detail's negative margin (`.tab-drill-detail`) on that
  * view, so the leaving list does not move with it.
  */
@@ -105,6 +109,7 @@ export const TabDrillContainer = ({
   }));
   const { active, exiting, settled, scrolledFrom } = transition;
   const containerRef = useRef<HTMLDivElement>(null);
+  const activeRef = useRef<HTMLDivElement>(null);
   const exitingRef = useRef<HTMLDivElement>(null);
   const listScrollRef = useRef<number | null>(null);
   const scrollPageTo = useContext(ScrollJumpContext);
@@ -168,6 +173,14 @@ export const TabDrillContainer = ({
   // Known before the page moves, so the exit does not change its mind half-way.
   useLayoutEffect(() => {
     if (!isLeaving) return;
+    // The view is hidden from assistive tech now, so it must not keep the focus.
+    const focused = document.activeElement;
+    if (
+      focused instanceof HTMLElement &&
+      activeRef.current?.contains(focused)
+    ) {
+      focused.blur();
+    }
     const scrolledTo = isDetail ? 0 : (listScrollRef.current ?? window.scrollY);
     containerRef.current?.parentElement?.toggleAttribute(
       'data-drill-rolls',
@@ -177,6 +190,12 @@ export const TabDrillContainer = ({
 
   const activeId = active.id;
   const activeDirection = active.direction;
+
+  // The cards the entrance plays on. Before the effect below, which measures.
+  useLayoutEffect(() => {
+    const cards = activeRef.current?.firstElementChild?.children ?? [];
+    for (const card of cards) card.setAttribute('data-drill-card', '');
+  }, [activeId]);
 
   useLayoutEffect(() => {
     const container = containerRef.current;
@@ -232,10 +251,9 @@ export const TabDrillContainer = ({
           key={exiting.id}
           ref={exitingRef}
           aria-hidden="true"
-          inert=""
           data-drill-exiting="true"
           className={joinClasses(
-            'absolute inset-x-0 top-0 z-0 pointer-events-none select-none',
+            'absolute inset-x-0 top-0 z-0',
             // Left part-way in, its cards finish arriving under the fade.
             ENTER_CLASSES[exiting.direction],
             EXIT_CLASSES[exiting.exitDirection],
@@ -248,7 +266,8 @@ export const TabDrillContainer = ({
       )}
       <div
         key={active.id}
-        inert={isLeaving ? '' : undefined}
+        ref={activeRef}
+        aria-hidden={isLeaving || undefined}
         data-drill-direction={active.direction}
         className={joinClasses(
           'relative z-[1]',

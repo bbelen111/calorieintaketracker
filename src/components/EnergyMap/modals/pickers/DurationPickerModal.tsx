@@ -337,6 +337,8 @@ export const DurationPickerModal = ({
     onSave?.(outputValue);
   }, [onSave, outputValue]);
 
+  if (!isOpen) return null;
+
   return (
     <ModalShell
       isOpen={isOpen}

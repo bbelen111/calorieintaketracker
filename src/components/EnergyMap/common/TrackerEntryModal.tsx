@@ -173,6 +173,8 @@ export const TrackerEntryModal = <PickerProps extends object>({
 
   const isDateDisabled = isEdit || isDateLocked;
 
+  if (!isOpen) return null;
+
   return (
     <ModalShell
       isOpen={isOpen}

@@ -196,6 +196,8 @@ export const FoodEntryModal = ({
     };
   }, [protein, carbs, fats]);
 
+  if (!isOpen) return null;
+
   return (
     <ModalShell
       isOpen={isOpen}

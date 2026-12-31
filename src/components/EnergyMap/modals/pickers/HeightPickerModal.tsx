@@ -97,6 +97,8 @@ const CentimetreHeightPickerModal = ({
     onSave?.(selectedHeight);
   }, [onSave, selectedHeight]);
 
+  if (!isOpen) return null;
+
   return (
     <ModalShell
       isOpen={isOpen}
