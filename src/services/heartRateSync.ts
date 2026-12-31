@@ -242,7 +242,7 @@ export const runHeartRateSync = ({
       const notifSettings =
         useEnergyMapStore.getState().userData?.notifications;
       if (
-        granted.includes('workouts') &&
+        canRead('workouts') &&
         notifSettings?.enabled &&
         notifSettings?.rules?.unimportedWorkout?.enabled
       ) {

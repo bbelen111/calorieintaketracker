@@ -12,6 +12,7 @@ import {
 import { useHeartRateSync } from '../hooks/useHeartRateSync.ts';
 import { useEnergyMapStore } from '../store/useEnergyMapStore.ts';
 import { HealthConnectStatus } from '../constants/health/healthSources.ts';
+import { normalizeNotificationSettings } from '../constants/notifications/notificationConfig.ts';
 import { CapacitorMock, HealthMock } from '../tests/mocks/capacitor.ts';
 import { getTodayDateKey } from '../utils/data/dateKeys.ts';
 
@@ -206,6 +207,29 @@ describe('heartRateSync', () => {
     expect(get().userData.heartRateSyncEnabled).toBe(false);
     expect(get().userData.heartRateEntries).toHaveLength(count);
     expect(await runHeartRateSync()).toBeNull();
+  });
+
+  it('checks unimported workouts on iOS even when grantedTypes omits workouts', async () => {
+    CapacitorMock.getPlatform.mockReturnValue('ios');
+    HealthMock.requestAuthorization.mockResolvedValue({
+      readAuthorized: ['heartRate'],
+      writeAuthorized: [],
+    });
+    HealthMock.queryWorkouts.mockReset().mockResolvedValue({ workouts: [] });
+    HealthMock.queryAggregated.mockResolvedValue({ samples: [] });
+    HealthMock.readSamples.mockResolvedValue({ samples: [] });
+    get().handleUserDataChange(
+      'notifications',
+      normalizeNotificationSettings({
+        enabled: true,
+        rules: { unimportedWorkout: { enabled: true } },
+      })
+    );
+
+    await connectHeartRateSync();
+
+    expect(getHeartRateSyncState().grantedTypes).toEqual(['heartRate']);
+    expect(HealthMock.queryWorkouts).toHaveBeenCalledTimes(2);
   });
 });
 
