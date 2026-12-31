@@ -47,7 +47,7 @@ Weight, Body Fat and Heart Rate trackers, the phase charts (Logbook card, phase 
 
 - `buildChartRuns(points, { width, height, toEdges })` turns gap-tagged points into curves with a fill. `toEdges` (default) runs the first and last value to the edges of a scrolling plot; phase charts turn it off, because their line starts and ends inside the plot.
 - `ChartGrid`, `ChartLine` (fill and line, `CHART_LINE_WIDTH`: 3 on a full screen, 2.5 on a card), `ChartPoint` (ring, blue while selected), `ChartEndPoint` (where a forecast takes over).
-- **The line always runs through the readings, never through a trend.** Every reading gets a ring where there is room; `chartPointRadius` shrinks the rings and drops them below 7px of spacing. The two small phase charts have none.
+- **The line always runs through the readings, never through a trend.** Every reading gets a ring where there is room; `chartPointRadius` shrinks the rings and drops them below 7px of spacing. The two small phase charts have none, and the Insights sparklines mark only the latest reading.
 - `ChartPlanLine` is grey dashes, `ChartForecastLine` dots in the line's colour. A coloured dashed line means missing readings.
 - The latest value has a filled tag: `AxisValueTag` (with `AxisPlanTag`) on an axis, `ChartValueTag` beside the point on cards. `placePlanTag` keeps the two apart, and `isClearOfTags` hides the axis numbers under them.
 

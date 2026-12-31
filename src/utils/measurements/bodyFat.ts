@@ -120,7 +120,7 @@ export const createBodyFatSparklinePoints = (
   const max = Math.max(...values);
   let range = max - min;
 
-  const minVisibleRange = 2;
+  const minVisibleRange = 1;
   let effectiveMin = min;
   let effectiveMax = max;
 

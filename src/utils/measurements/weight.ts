@@ -295,7 +295,7 @@ export const createSparklinePoints = (
 
   // For stable weight (small or zero range), create a visible range
   // This ensures the graph is still drawn with some visual variation
-  const minVisibleRange = 2; // kg - minimum range to show on the graph
+  const minVisibleRange = 1; // kg - minimum range to show on the graph
   let effectiveMin = min;
   let effectiveMax = max;
 

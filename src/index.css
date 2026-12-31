@@ -2680,6 +2680,49 @@
       backwards;
   }
 
+  /* The graph in an Insights trend row (common/InsightSparkline.tsx). It is
+     stretched to the room it has, so its lines must not scale with it. */
+  .insight-sparkline {
+    height: 3.85rem;
+  }
+
+  .insight-sparkline-frame {
+    mask-image: linear-gradient(90deg, transparent, black 18%);
+    -webkit-mask-image: linear-gradient(90deg, transparent, black 18%);
+  }
+
+  .insight-sparkline-lines :is(path, polyline) {
+    vector-effect: non-scaling-stroke;
+  }
+
+  .insight-sparkline-frame,
+  .insight-sparkline-lines {
+    transition: transform 700ms cubic-bezier(0.4, 0, 0.2, 1) 120ms;
+  }
+
+  .insight-sparkline-now {
+    translate: -50% -50%;
+    background-color: currentColor;
+    box-shadow:
+      0 0 0 2px rgb(var(--surface)),
+      0 0 0 5px color-mix(in srgb, currentColor 30%, transparent);
+    transition: opacity 260ms ease-out 640ms;
+  }
+
+  .insight-sparkline[data-revealed='false'] {
+    .insight-sparkline-frame {
+      transform: translate3d(-100%, 0, 0);
+    }
+
+    .insight-sparkline-lines {
+      transform: translate3d(100%, 0, 0);
+    }
+
+    .insight-sparkline-now {
+      opacity: 0;
+    }
+  }
+
   .tracker-graph-point {
     transition:
       r 150ms ease-out,
@@ -2812,7 +2855,10 @@
       .activity-scene-ground,
       .activity-scene-draw,
       .activity-steps-week,
-      .activity-steps-day
+      .activity-steps-day,
+      .insight-sparkline-frame,
+      .insight-sparkline-lines,
+      .insight-sparkline-now
     ) {
     transition: none;
   }

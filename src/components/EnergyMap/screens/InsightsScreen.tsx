@@ -52,8 +52,8 @@ import { CARD_HINT_KEYS } from '../../../constants/onboarding/cardHints.ts';
 import { useCardHint } from '../../../hooks/useCardHint.ts';
 import { InsightHeadline, InsightStatus } from '../common/InsightHeadline.tsx';
 import { CardStatMetric, CardStatSplit } from '../common/CardStatSplit.tsx';
-import { ChartLine, ChartPlanLine, ChartPoint } from '../common/ChartLine.tsx';
-import { CHART_LINE_WIDTH } from '../../../utils/visuals/chartLine.ts';
+import { InsightSparkline } from '../common/InsightSparkline.tsx';
+import { INSIGHT_SPARKLINE } from '../../../utils/visuals/chartLine.ts';
 import { CardHintAnchor, CardHintFooter } from '../common/CardHint.tsx';
 import { useUnits } from '../../../hooks/useUnits.ts';
 import { usePhaseComparison } from '../../../hooks/usePhaseComparison.ts';
@@ -146,15 +146,9 @@ interface MeasurementTrendSectionProps {
   sparkline: ReturnType<
     typeof createSparklinePoints | typeof createBodyFatSparklinePoints
   >;
-  visualStyle: Pick<
-    ReturnType<typeof getGoalAlignedStyle>,
-    'color' | 'topOpacity' | 'bottomOpacity'
-  >;
+  lineColor: string;
   onOpen?: () => void;
 }
-
-/** Drawn at the shape of its box, so the points stay round. */
-const SPARKLINE = { width: 128, height: 56, padding: 6 } as const;
 
 interface BodyCompositionMetricProps {
   value: string;
@@ -620,7 +614,7 @@ function MeasurementTrendSection({
   refreshKey,
   trendHint,
   sparkline,
-  visualStyle,
+  lineColor,
   onOpen,
 }: MeasurementTrendSectionProps) {
   const showHeadline = entryCount > 0 && headlineValue != null;
@@ -697,76 +691,32 @@ function MeasurementTrendSection({
       </div>
 
       {hasTrend ? (
-        <div
-          ref={trendRef}
-          className="mt-3 flex items-center justify-between gap-3"
-        >
-          <div className="min-w-0">
-            <div className="flex flex-wrap items-center gap-1.5">
-              <span
-                className={`text-xl font-semibold inline-flex items-center gap-1.5 ${trendToneClass}`}
-              >
-                <TrendIcon direction={trend.direction} size={20} />
-                {trend.label}
-              </span>
+        <div ref={trendRef} className="mt-3">
+          <p
+            className={`text-xl font-semibold flex items-center gap-1.5 ${trendToneClass}`}
+          >
+            <TrendIcon direction={trend.direction} size={20} />
+            {trend.label}
+          </p>
+          {/* The words take what they need, the graph all that is left. */}
+          <div className="mt-1 flex items-center gap-4">
+            <div className="max-w-[56%] shrink-0 self-start">
               {badge && (
                 <span
-                  className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-sm font-semibold ${badge.className}`}
+                  className={`mb-1.5 inline-flex items-center rounded-full px-2.5 py-0.5 text-sm font-semibold ${badge.className}`}
                 >
                   {badge.text}
                 </span>
               )}
+              <p className="text-balance text-muted text-sm">
+                <span className="font-bold text-foreground">
+                  {weeklyRateText}
+                </span>
+                {rateContext}
+              </p>
             </div>
-            <p className="text-muted text-sm mt-1.5">
-              <span className="font-bold text-foreground">
-                {weeklyRateText}
-              </span>
-              {rateContext}
-            </p>
+            <InsightSparkline sparkline={sparkline} color={lineColor} />
           </div>
-          {sparkline.pathData && (
-            <div className="w-32 sm:w-36 h-14 shrink-0">
-              <svg
-                viewBox={`0 0 ${SPARKLINE.width} ${SPARKLINE.height}`}
-                className="h-full w-full overflow-visible"
-              >
-                {'guidePoints' in sparkline &&
-                  sparkline.guidePoints.length > 1 && (
-                    <ChartPlanLine
-                      testId="sparkline-plan"
-                      points={sparkline.guidePoints
-                        .map(({ x, y }) => `${x},${y}`)
-                        .join(' ')}
-                      strokeWidth={1.75}
-                    />
-                  )}
-                <ChartLine
-                  runs={[
-                    {
-                      points: sparkline.coordinates,
-                      dashArray: null,
-                      pathData: sparkline.pathData,
-                      areaData: sparkline.areaPath,
-                    },
-                  ]}
-                  color={visualStyle.color}
-                  strokeWidth={CHART_LINE_WIDTH.card}
-                  height={SPARKLINE.height}
-                  topOpacity={visualStyle.topOpacity}
-                  bottomOpacity={visualStyle.bottomOpacity}
-                />
-                {sparkline.coordinates.map(({ x, y }) => (
-                  <ChartPoint
-                    key={x}
-                    x={x}
-                    y={y}
-                    radius={2.5}
-                    color={visualStyle.color}
-                  />
-                ))}
-              </svg>
-            </div>
-          )}
         </div>
       ) : entryCount === 0 ? (
         <p className="mt-3 text-muted text-sm">{emptyDescription}</p>
@@ -948,7 +898,7 @@ export const InsightsScreen = memo(function InsightsScreen({
   const sparkline = useMemo(
     () =>
       createSparklinePoints(sortedEntries, {
-        ...SPARKLINE,
+        ...INSIGHT_SPARKLINE,
         limit: trendDays,
         guide: compared
           ? (date) => comparedWeightOn(compared, date)
@@ -980,7 +930,7 @@ export const InsightsScreen = memo(function InsightsScreen({
   const bodyFatSparkline = useMemo(
     () =>
       createBodyFatSparklinePoints(sortedBodyFatEntries, {
-        ...SPARKLINE,
+        ...INSIGHT_SPARKLINE,
         limit: trendDays,
       }),
     [sortedBodyFatEntries, trendDays]
@@ -1081,16 +1031,13 @@ export const InsightsScreen = memo(function InsightsScreen({
           compared.plannedKgPerWeek === 0
             ? ', plan: hold weight'
             : `, plan ${formatSignedPaceNumber(compared.plannedKgPerWeek, units)}`,
-        visualStyle: {
-          ...weightVisualStyle,
-          color: PHASE_LINE_COLORS[compared.verdict.tone],
-        },
+        lineColor: PHASE_LINE_COLORS[compared.verdict.tone],
       }
     : {
         trendToneClass: getTrendToneClass(trend, selectedGoal, 'weight'),
         badge: toGoalBadge(weightGoalAlignment),
         rateContext: period,
-        visualStyle: weightVisualStyle,
+        lineColor: weightVisualStyle.color,
       };
   const phaseBodyFat = useMemo(
     () =>
@@ -1109,10 +1056,7 @@ export const InsightsScreen = memo(function InsightsScreen({
         rateContext: phaseBodyFat
           ? `, ${formatPercentChange(phaseBodyFat.end - phaseBodyFat.start)} since the phase began`
           : period,
-        visualStyle: {
-          ...bodyFatVisualStyle,
-          color: PHASE_LINE_COLORS.neutral,
-        },
+        lineColor: PHASE_LINE_COLORS.neutral,
       }
     : {
         trendToneClass: getTrendToneClass(
@@ -1122,7 +1066,7 @@ export const InsightsScreen = memo(function InsightsScreen({
         ),
         badge: toGoalBadge(bodyFatGoalAlignment),
         rateContext: period,
-        visualStyle: bodyFatVisualStyle,
+        lineColor: bodyFatVisualStyle.color,
       };
   const goalTarget = getGoalWeeklyTarget(selectedGoal, 'weight', units);
 
