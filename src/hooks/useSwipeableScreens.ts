@@ -93,8 +93,8 @@ const measureElementWidth = (element: HTMLElement | null): number => {
 // How long the carousel rests before its slides give up their GPU layers. Longer
 // than `PEEK_IN_MS`, which still moves a slide after the landing.
 const SLIDE_DEMOTE_DELAY_MS = 250;
-// The same after a first visit: the screen's entrance starts at the landing, and
-// must be over before the layers change (the longest runs 910ms).
+// The same when an entrance waited for the landing (`afterLanding` in
+// useRevealOnce.ts): it must be over before the layers change (it runs about 800ms).
 const SLIDE_DEMOTE_AFTER_ENTRANCE_MS = 1000;
 
 // The screen that was left goes back to its top out of sight: it settles this much

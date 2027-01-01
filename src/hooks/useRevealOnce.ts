@@ -11,15 +11,19 @@ const playedKeys = new Set<string>();
 /**
  * False until the element is first on screen, then true for good. All carousel
  * screens mount together, so an entrance that ran on mount would be over before
- * anyone swiped to it. It waits for a swipe to land (utils/visuals/carouselRest.ts).
- * True from the start when nothing may move.
+ * anyone swiped to it. True from the start when nothing may move.
+ *
+ * It starts in the middle of a swipe. An entrance that is still running when the
+ * swipe lands can make that frame flicker on a phone, so it must be over by then
+ * (about 300ms), or pass `afterLanding` and wait (utils/visuals/carouselRest.ts).
  *
  * An element that is mounted anew on every Back needs a `playedKey`, or it would
  * play again each time.
  */
-export const useRevealOnce = <Target extends Element = HTMLDivElement>(
-  playedKey?: string
-) => {
+export const useRevealOnce = <Target extends Element = HTMLDivElement>({
+  playedKey,
+  afterLanding = false,
+}: { playedKey?: string; afterLanding?: boolean } = {}) => {
   const ref = useRef<Target>(null);
   const [isRevealed, setIsRevealed] = useState(
     () =>
@@ -36,10 +40,12 @@ export const useRevealOnce = <Target extends Element = HTMLDivElement>(
       (entries) => {
         cancelReveal();
         if (!entries[entries.length - 1]?.isIntersecting) return;
-        cancelReveal = whenCarouselRests(() => {
+        const reveal = () => {
           if (playedKey !== undefined) playedKeys.add(playedKey);
           setIsRevealed(true);
-        });
+        };
+        if (afterLanding) cancelReveal = whenCarouselRests(reveal);
+        else reveal();
       },
       { threshold: VISIBLE_SHARE }
     );
@@ -48,7 +54,7 @@ export const useRevealOnce = <Target extends Element = HTMLDivElement>(
       cancelReveal();
       observer.disconnect();
     };
-  }, [isRevealed, playedKey]);
+  }, [afterLanding, isRevealed, playedKey]);
 
   return { ref, isRevealed };
 };

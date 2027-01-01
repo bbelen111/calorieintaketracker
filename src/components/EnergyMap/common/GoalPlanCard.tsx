@@ -178,7 +178,9 @@ const SPLIT_CELL_BUTTON_CLASS =
  * once, when first on screen; the Settings preview shows it already lit.
  */
 export const HeroGlow = ({ comesOn = false }: { comesOn?: boolean }) => {
-  const { ref, isRevealed } = useRevealOnce('home-hero-glow');
+  const { ref, isRevealed } = useRevealOnce({
+    playedKey: 'home-hero-glow',
+  });
   return (
     <div
       ref={comesOn ? ref : undefined}

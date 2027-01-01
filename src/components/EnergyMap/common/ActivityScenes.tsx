@@ -113,7 +113,7 @@ export const StepsScene = memo(function StepsScene({
           style={{ bottom: `${(stepGoal / top) * 100}%` }}
         />
       )}
-      {days.map((day, index) => (
+      {days.map((day) => (
         <div
           key={day.dateKey}
           data-day={day.dateKey}
@@ -127,7 +127,6 @@ export const StepsScene = memo(function StepsScene({
           style={
             {
               '--share': `${day.steps > 0 ? Math.max(LOWEST_BAR, (day.steps / top) * 100) : LOWEST_BAR}%`,
-              transitionDelay: `${index * 35}ms`,
             } as CSSProperties
           }
         />
@@ -164,7 +163,7 @@ const Figure = ({
 
   return (
     <SceneWindow width={FIGURE_WINDOW} fade={[9, 25]}>
-      <svg {...frame} className="activity-scene-rise absolute top-0 max-w-none">
+      <svg {...frame} className="absolute top-0 max-w-none">
         <path d={drawing.outline} className="fill-surface-highlight/45" />
         {parts
           .filter(([part]) => !HIDDEN_PARTS.includes(part))
@@ -172,8 +171,7 @@ const Figure = ({
             <path key={part} d={path} className="fill-surface-highlight" />
           ))}
       </svg>
-      {/* Its own layer, so lighting up is only an opacity change. */}
-      <svg {...frame} className="activity-scene-lit absolute top-0 max-w-none">
+      <svg {...frame} className="absolute top-0 max-w-none">
         {parts
           .filter(([part]) => muscles.includes(part))
           .map(([part, path]) => (
@@ -239,9 +237,7 @@ const Marker = ({
     cy={cy}
     r={isEnd ? 5.5 : 4}
     strokeWidth={isEnd ? 2.5 : 0}
-    className={
-      isEnd ? 'activity-scene-end fill-white stroke-accent-red' : 'fill-muted'
-    }
+    className={isEnd ? 'fill-white stroke-accent-red' : 'fill-muted'}
   />
 );
 
@@ -275,8 +271,7 @@ const Track = ({ minutes }: { minutes: readonly number[] }) => {
                 pathLength={1}
                 strokeDasharray={`${lane.share} 2`}
                 strokeOpacity={lane.opacity}
-                className="activity-scene-draw stroke-accent-red"
-                style={{ '--draw': lane.share } as CSSProperties}
+                className="stroke-accent-red"
               />
             ) : null
           )}
@@ -307,14 +302,7 @@ const Route = ({
         strokeLinejoin="round"
       >
         {route.paths.map((path) => (
-          <path
-            key={path}
-            d={path}
-            pathLength={1}
-            strokeDasharray="1 2"
-            className="activity-scene-draw stroke-accent-red"
-            style={{ '--draw': 1 } as CSSProperties}
-          />
+          <path key={path} d={path} className="stroke-accent-red" />
         ))}
         <Marker at={route.start} />
         <Marker at={route.end} isEnd />
@@ -340,7 +328,7 @@ const Elevation = ({
       <svg
         viewBox={`0 0 ${ELEVATION_VIEW.width} ${ELEVATION_VIEW.height}`}
         preserveAspectRatio="none"
-        className="activity-scene-ground h-full w-full"
+        className="h-full w-full"
       >
         <path d={area} className="fill-accent-red/25" />
         <path

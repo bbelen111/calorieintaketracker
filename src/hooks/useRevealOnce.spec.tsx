@@ -4,8 +4,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { useRevealOnce } from './useRevealOnce.ts';
 import { setCarouselMoving } from '../utils/visuals/carouselRest.ts';
 
-const Picture = () => {
-  const { ref, isRevealed } = useRevealOnce();
+const Picture = ({ afterLanding = false }) => {
+  const { ref, isRevealed } = useRevealOnce({ afterLanding });
   return <div ref={ref} data-testid="picture" data-revealed={isRevealed} />;
 };
 
@@ -34,15 +34,16 @@ describe('useRevealOnce', () => {
     vi.unstubAllGlobals();
   });
 
-  it('reveals as soon as it is on screen while the carousel is still', () => {
+  it('reveals as soon as it is on screen, also during a swipe', () => {
     render(<Picture />);
+    setCarouselMoving(true);
     expect(isRevealed()).toBe('false');
     report(true);
     expect(isRevealed()).toBe('true');
   });
 
-  it('waits for a swipe to land', () => {
-    render(<Picture />);
+  it('waits for a swipe to land, if asked', () => {
+    render(<Picture afterLanding />);
     setCarouselMoving(true);
     report(true);
     expect(isRevealed()).toBe('false');
@@ -52,7 +53,7 @@ describe('useRevealOnce', () => {
   });
 
   it('stays hidden when the swipe went back', () => {
-    render(<Picture />);
+    render(<Picture afterLanding />);
     setCarouselMoving(true);
     report(true);
     report(false);

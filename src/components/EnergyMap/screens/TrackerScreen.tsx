@@ -317,7 +317,9 @@ export const TrackerScreen = memo(function TrackerScreen({
     (isControlled ? selectedDateProp : null) ?? internalSelectedDate;
   const reducedMotion = useReducedMotionPreference();
   const monthBarRef = useRef<HTMLDivElement>(null);
-  const { ref: intakeCardRef, isRevealed } = useRevealOnce();
+  const { ref: intakeCardRef, isRevealed } = useRevealOnce({
+    afterLanding: true,
+  });
   const [isQuickDateOpen, setIsQuickDateOpen] = useState(false);
   const [wasScreenActive, setWasScreenActive] = useState(isScreenActive);
   if (wasScreenActive !== isScreenActive) {

@@ -45,7 +45,7 @@ The mockups show sessions with sets, weights and single muscles, which the app d
 - **Halo:** words and the header button may overlap the picture. Both sit in `.activity-over-scene`, which gives them a soft edge in the card's own colour; keep new content inside it.
 - **Colours:** tokens only. The lit colour is `accent-green` / `accent-blue` for Steps, `accent-blue` for Workouts and `accent-red` for Cardio; everything unlit is `surface-highlight`. Check a light theme and a dark one.
 - **Loading:** a drawing is 30-40 KB, so `loadFigure.ts` imports only the one shown. Never import a drawing statically. Route details are read from Dexie only when the latest session has `hasDetails`.
-- **Motion:** pictures come in once, when first on screen and the swipe has landed (`useRevealOnce`), because all carousel screens mount together. With reduced or no motion they are simply there. Fades and moves use opacity and transform; the one exception is the line drawing itself (`stroke-dashoffset`), which runs once on a small SVG.
+- **Motion:** pictures come in once, when first on screen (`useRevealOnce`), because all carousel screens mount together. With reduced or no motion they are simply there. Each picture fades and rises as **one piece**, in 240ms, so that it is over before the swipe lands. Do not animate its parts (bars, muscles, markers) or `stroke-dashoffset`: that took a layer per part and a redraw on every frame, and the first swipe to Activity flickered and ignored taps on a phone.
 
 ## The body figure
 
