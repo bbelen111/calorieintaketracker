@@ -29,7 +29,7 @@ export const InsightSparkline = ({
   color,
   className = '',
 }: InsightSparklineProps) => {
-  const { ref, isRevealed } = useRevealOnce({ afterLanding: true });
+  const { ref, isRevealed } = useRevealOnce();
   const latest = coordinates[coordinates.length - 1];
   const { width, height, padding } = INSIGHT_SPARKLINE;
   if (!pathData || !latest) return null;

@@ -29,7 +29,7 @@ import {
   wrapSlideOffset,
 } from '../utils/visuals/carouselLoop.ts';
 import { publishCarouselDragVars } from '../utils/visuals/carouselDragVars.ts';
-import { setCarouselMoving } from '../utils/visuals/carouselRest.ts';
+import { clickOnNextTap } from '../utils/visuals/tapAfterSwipe.ts';
 import { jumpPageTo } from './useScrollJumpCover.ts';
 import type {
   MouseEvent as ReactMouseEvent,
@@ -93,9 +93,6 @@ const measureElementWidth = (element: HTMLElement | null): number => {
 // How long the carousel rests before its slides give up their GPU layers. Longer
 // than `PEEK_IN_MS`, which still moves a slide after the landing.
 const SLIDE_DEMOTE_DELAY_MS = 250;
-// The same when an entrance waited for the landing (`afterLanding` in
-// useRevealOnce.ts): it must be over before the layers change (it runs about 800ms).
-const SLIDE_DEMOTE_AFTER_ENTRANCE_MS = 1000;
 
 // The screen that was left goes back to its top out of sight: it settles this much
 // further out than its place in the edge peek, is reset once there, and its edge
@@ -308,13 +305,12 @@ export const useSwipeableScreens = (
   // drawing ahead, and any modal or hub came in with holes. Wait
   // until the carousel has been still for a moment, so that repaint never shares
   // a frame with the landing, and back-to-back swipes keep their layers.
-  const scheduleSlideDemotion = useCallback((delay = SLIDE_DEMOTE_DELAY_MS) => {
+  const scheduleSlideDemotion = useCallback(() => {
     if (demoteTimerIdRef.current != null) {
       return;
     }
     demoteTimerIdRef.current = window.setTimeout(() => {
       demoteTimerIdRef.current = null;
-      setCarouselMoving(false);
       slideElementsRef.current.forEach((element, index) => {
         if (element) {
           element.style.willChange = '';
@@ -323,7 +319,7 @@ export const useSwipeableScreens = (
           );
         }
       });
-    }, delay);
+    }, SLIDE_DEMOTE_DELAY_MS);
   }, []);
 
   const writeSlideTransforms = useCallback(
@@ -337,7 +333,6 @@ export const useSwipeableScreens = (
 
       if (isCarouselMoving) {
         cancelSlideDemotion();
-        setCarouselMoving(true);
       } else {
         scheduleSlideDemotion();
       }
@@ -566,24 +561,12 @@ export const useSwipeableScreens = (
       commitPosition(normalized.position, { animate: false, publish: false });
       publishProgress(normalized.position, { animate: false });
       landScroll();
-      if (setCarouselMoving(false)) {
-        cancelSlideDemotion();
-        scheduleSlideDemotion(SLIDE_DEMOTE_AFTER_ENTRANCE_MS);
-      }
       // Bookkeeping only (the slides and the chrome have already landed), so it
       // may be interrupted by a finger that is back on the screen.
       startTransition(() => setCurrentScreen(normalized.screenIndex));
       return normalized.screenIndex;
     },
-    [
-      cancelSlideDemotion,
-      commitPosition,
-      landScroll,
-      loop,
-      publishProgress,
-      scheduleSlideDemotion,
-      screenCount,
-    ]
+    [commitPosition, landScroll, loop, publishProgress, screenCount]
   );
 
   // Lands the in-flight settle: normalize the position (transforms are periodic,
@@ -854,7 +837,6 @@ export const useSwipeableScreens = (
       cancelPendingDragFrame();
       cancelSettleAnimation();
       cancelSlideDemotion();
-      setCarouselMoving(false);
     },
     [cancelPendingDragFrame, cancelSettleAnimation, cancelSlideDemotion]
   );
@@ -1089,6 +1071,9 @@ export const useSwipeableScreens = (
   );
 
   const handleTouchEnd = useCallback(() => {
+    if (gestureRef.current.hasDirection) {
+      clickOnNextTap();
+    }
     finishSwipe();
   }, [finishSwipe]);
 

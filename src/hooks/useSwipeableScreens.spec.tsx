@@ -11,7 +11,6 @@ import {
   vi,
 } from 'vitest';
 
-import { whenCarouselRests } from '../utils/visuals/carouselRest.ts';
 import { useSwipeableScreens } from './useSwipeableScreens.ts';
 import type { ScreenChangeCover } from './useScrollJumpCover.ts';
 import {
@@ -640,35 +639,34 @@ describe('useSwipeableScreens', () => {
     expect(isTrimmed()).toEqual([true, true, true, false, true]);
   });
 
-  it('starts a waiting entrance at the landing, and keeps the layers until it is over', () => {
+  it('clicks for the first tap after a swipe, which the browser may drop', () => {
     const { view } = mountCarousel({ initialScreen: 2 });
     const viewport = view.getByTestId('viewport');
-    const isPromoted = () =>
-      view.getByTestId('slide-3').style.willChange === 'transform';
-    const entrance = vi.fn();
+    const slide = view.getByTestId('slide-3');
+    const onClick = vi.fn();
+    slide.addEventListener('click', onClick);
+    const touchAt = (clientX: number) => ({
+      touches: [{ clientX, clientY: 100, target: slide }],
+    });
+    const tap = () => {
+      act(() => {
+        fireEvent.touchStart(slide, touchAt(200));
+        fireEvent.touchEnd(slide, { touches: [] });
+      });
+      act(() => {
+        vi.advanceTimersByTime(1);
+      });
+    };
 
-    drag(viewport, 300, 160);
-    whenCarouselRests(entrance);
-    act(() => {
-      fireEvent.mouseUp(viewport);
-    });
-    act(() => {
-      vi.advanceTimersByTime(CAROUSEL_SETTLE_MS - 50);
-    });
-    expect(entrance).not.toHaveBeenCalled();
+    tap();
+    expect(onClick).not.toHaveBeenCalled();
 
     act(() => {
-      vi.advanceTimersByTime(100);
+      fireEvent.touchStart(viewport, touchAt(300));
+      fireEvent.touchMove(viewport, touchAt(160));
+      fireEvent.touchEnd(viewport, { touches: [] });
     });
-    expect(entrance).toHaveBeenCalledTimes(1);
-
-    act(() => {
-      vi.advanceTimersByTime(900);
-    });
-    expect(isPromoted()).toBe(true);
-    act(() => {
-      vi.advanceTimersByTime(200);
-    });
-    expect(isPromoted()).toBe(false);
+    tap();
+    expect(onClick).toHaveBeenCalledTimes(1);
   });
 });

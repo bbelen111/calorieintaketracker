@@ -95,7 +95,6 @@ export const PhaseForecastChart = memo(function PhaseForecastChart({
   );
   const { ref: revealRef, isRevealed } = useRevealOnce({
     playedKey: `phase-card:${phase.id}`,
-    afterLanding: true,
   });
   const draw = DRAW_CLASSES[size];
   const color = PHASE_LINE_COLORS[describeVerdict(phase, progress, today).tone];

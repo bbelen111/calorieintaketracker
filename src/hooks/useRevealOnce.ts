@@ -1,6 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
 import { MOTION_MODES } from '../constants/appearance/motion.ts';
-import { whenCarouselRests } from '../utils/visuals/carouselRest.ts';
 import { getMotionMode } from '../utils/visuals/motionPreference.ts';
 
 const VISIBLE_SHARE = 0.4;
@@ -14,16 +13,15 @@ const playedKeys = new Set<string>();
  * anyone swiped to it. True from the start when nothing may move.
  *
  * It starts in the middle of a swipe. An entrance that is still running when the
- * swipe lands can make that frame flicker on a phone, so it must be over by then
- * (about 300ms), or pass `afterLanding` and wait (utils/visuals/carouselRest.ts).
+ * swipe lands can make that frame flicker on a phone, so it must be over within
+ * about 300ms.
  *
  * An element that is mounted anew on every Back needs a `playedKey`, or it would
  * play again each time.
  */
 export const useRevealOnce = <Target extends Element = HTMLDivElement>({
   playedKey,
-  afterLanding = false,
-}: { playedKey?: string; afterLanding?: boolean } = {}) => {
+}: { playedKey?: string } = {}) => {
   const ref = useRef<Target>(null);
   const [isRevealed, setIsRevealed] = useState(
     () =>
@@ -35,26 +33,17 @@ export const useRevealOnce = <Target extends Element = HTMLDivElement>({
   useEffect(() => {
     const target = ref.current;
     if (isRevealed || !target) return undefined;
-    let cancelReveal = () => {};
     const observer = new IntersectionObserver(
       (entries) => {
-        cancelReveal();
         if (!entries[entries.length - 1]?.isIntersecting) return;
-        const reveal = () => {
-          if (playedKey !== undefined) playedKeys.add(playedKey);
-          setIsRevealed(true);
-        };
-        if (afterLanding) cancelReveal = whenCarouselRests(reveal);
-        else reveal();
+        if (playedKey !== undefined) playedKeys.add(playedKey);
+        setIsRevealed(true);
       },
       { threshold: VISIBLE_SHARE }
     );
     observer.observe(target);
-    return () => {
-      cancelReveal();
-      observer.disconnect();
-    };
-  }, [afterLanding, isRevealed, playedKey]);
+    return () => observer.disconnect();
+  }, [isRevealed, playedKey]);
 
   return { ref, isRevealed };
 };

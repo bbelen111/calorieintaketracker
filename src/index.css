@@ -2753,12 +2753,12 @@
      sliding frame as the phase chart's, held back until then. */
   .chart-reveal-frame,
   .chart-reveal-lines {
-    /* The delay keeps it out of the frame a swipe lands in (useRevealOnce.ts). */
-    transition: transform 550ms cubic-bezier(0.4, 0, 0.2, 1) 120ms;
+    /* Over before the swipe lands (hooks/useRevealOnce.ts), like the fills below. */
+    transition: transform 280ms cubic-bezier(0.33, 0, 0.2, 1);
   }
 
   .chart-reveal-now {
-    transition: opacity 260ms ease-out 520ms;
+    transition: opacity 100ms ease-out 180ms;
   }
 
   [data-revealed='false'] {
@@ -2791,20 +2791,19 @@
   }
 
   .tracker-fill-bar {
-    animation: trackerFillBar 500ms cubic-bezier(0.33, 0, 0.2, 1) 80ms backwards;
+    animation: trackerFillBar 260ms cubic-bezier(0.33, 0, 0.2, 1) backwards;
   }
 
   .tracker-fill-ring {
-    animation: trackerFillRing 550ms cubic-bezier(0.33, 0, 0.2, 1) 140ms
-      backwards;
+    animation: trackerFillRing 240ms cubic-bezier(0.33, 0, 0.2, 1) backwards;
   }
 
   .tracker-fill-rings > :nth-last-child(2) .tracker-fill-ring {
-    animation-delay: 200ms;
+    animation-delay: 30ms;
   }
 
   .tracker-fill-rings > :last-child .tracker-fill-ring {
-    animation-delay: 260ms;
+    animation-delay: 60ms;
   }
 
   [data-revealed='false'] :is(.tracker-fill-bar, .tracker-fill-ring) {
