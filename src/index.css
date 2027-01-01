@@ -1631,32 +1631,6 @@
     );
   }
 
-  :root[data-backdrop='gradient'] .app-backdrop {
-    background-color: rgb(var(--background));
-    background-image: linear-gradient(
-      to bottom right,
-      rgb(var(--background)),
-      rgb(var(--surface)),
-      rgb(var(--background))
-    );
-    background-size: auto;
-    background-position: 0 0;
-    background-repeat: no-repeat;
-  }
-
-  :root[data-backdrop='gradient'] .app-backdrop::before {
-    content: none;
-  }
-
-  :root[data-backdrop='plain'] .app-backdrop {
-    background-color: rgb(var(--background));
-    background-image: none;
-  }
-
-  :root[data-backdrop='plain'] .app-backdrop::before {
-    content: none;
-  }
-
   /*
     Raised-card light. Every `rounded-2xl bg-surface` card (screens, modals,
     sheets) picks up a faint top-edge highlight on dark themes. It is a

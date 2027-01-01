@@ -87,7 +87,7 @@ Migration behavior is now intentionally minimal:
 ### Default Data
 
 `getDefaultEnergyMapData()` in `utils/data/storage.ts` defines the full schema with defaults. Key defaults:
-- `age: 21`, `weight: 74`, `height: 168`, `gender: 'male'`, `theme: 'auto'`, `backdropStyle: 'spotlight'` (normalized by `constants/appearance/backdrop.ts`), `bodyTrendDays: 7` (or 14), `phaseCompareOffFor: null` (id of the phase weight is not compared with), `fontScale: 'default'`, `uiDensity: 'default'`, `motionPreference: 'system'`, `onTargetToleranceKcal: 100`, `unitPreferences` all metric (`kg`, `cm`, `km`, `g`, `kcal`), `screenOrder` = `DEFAULT_SCREEN_ORDER`, `screenLoopEnabled: true`, `homePhasePromptEnabled: true`, `calorieTargetSelection: { type: 'live_steps', ... }`, `cardHintsSeen: {}` (normalized by `constants/onboarding/cardHints.ts`)
+- `age: 21`, `weight: 74`, `height: 168`, `gender: 'male'`, `theme: 'auto'`, `bodyTrendDays: 7` (or 14), `phaseCompareOffFor: null` (id of the phase weight is not compared with), `fontScale: 'default'`, `uiDensity: 'default'`, `motionPreference: 'system'`, `onTargetToleranceKcal: 100`, `unitPreferences` all metric (`kg`, `cm`, `km`, `g`, `kcal`), `screenOrder` = `DEFAULT_SCREEN_ORDER`, `screenLoopEnabled: true`, `homePhasePromptEnabled: true`, `calorieTargetSelection: { type: 'live_steps', ... }`, `cardHintsSeen: {}` (normalized by `constants/onboarding/cardHints.ts`)
 - `selectedGoal: 'maintenance'`, `goalChangedAt: Date.now()`
 - `stepGoal: 10000`, `selectedTrainingType: 'trainingtype_1'`, `trainingDuration: 2`
 - 6 preset training types in `trainingType` with calories/hour values (`trainingtype_1..6` → bodybuilding 220, powerlifting 180, strongman 280, crossfit 300, calisthenics 240, custom 220)
@@ -115,7 +115,6 @@ Migration behavior is now intentionally minimal:
   // Profile
   age, weight, height, gender,
   theme: 'auto',                    // 'auto' | 'dark' | 'light' | 'amoled_dark' | 'forest' | 'dawn' | 'dusk' | 'midnight'
-  backdropStyle: 'spotlight',       // 'spotlight' | 'gradient' | 'plain' - screen backdrop (Settings -> Appearance -> Background)
   fontScale: 'default',              // 'small' | 'default' | 'large' | 'xlarge' - scales text only (see docs/agents/theme-and-units.md)
   uiDensity: 'default',             // 'compact' | 'default' | 'comfortable' - scales the spacing unit (see docs/agents/theme-and-units.md)
   motionPreference: 'system',       // 'system' | 'full' | 'reduced' | 'off' - animations (see docs/agents/theme-and-units.md)
