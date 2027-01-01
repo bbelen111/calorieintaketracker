@@ -126,7 +126,7 @@ export const StepsScene = memo(function StepsScene({
       data-testid="activity-steps-week"
       data-revealed={isRevealed}
       data-footer={hasFooter}
-      className="activity-scene activity-steps-week absolute right-0 bottom-0 flex items-end"
+      className="activity-scene activity-scene-grows activity-steps-week absolute right-0 bottom-0 flex items-end"
     >
       {stepGoal > 0 && (
         <div
@@ -343,7 +343,7 @@ const Elevation = ({
       ref={ref}
       data-revealed={isRevealed}
       data-testid="activity-elevation"
-      className="activity-scene absolute inset-x-0 bottom-0"
+      className="activity-scene activity-scene-grows absolute inset-x-0 bottom-0"
       style={
         {
           '--scene-turn': 2,
