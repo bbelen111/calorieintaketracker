@@ -41,25 +41,51 @@ import type {
 const ROOT_PX = 13.5;
 const toRem = (px: number): string => `${px / ROOT_PX}rem`;
 
+/** The cards' pictures come in by turns: Steps, then Workouts, then Cardio. */
+type SceneStyle = CSSProperties & { '--scene-turn': 0 | 1 | 2 };
+
 /** The part of the picture between the text and the card's right edge. */
 const SceneWindow = ({
   width,
+  turn,
   fade,
+  edgeFade = 0,
   children,
 }: {
   width: number;
+  turn: SceneStyle['--scene-turn'];
   /** Where the picture starts to show, and where it is fully there (%). */
   fade: readonly [from: number, to: number];
+  /** How far the picture fades towards the card's top and bottom edge. */
+  edgeFade?: number;
   children: ReactNode;
 }) => {
   const { ref, isRevealed } = useRevealOnce();
-  const mask = `linear-gradient(90deg, transparent ${fade[0]}%, black ${fade[1]}%)`;
+  const edge = toRem(edgeFade);
+  // On the window and not on the picture, which each crop places differently.
+  const mask = [
+    `linear-gradient(90deg, transparent ${fade[0]}%, black ${fade[1]}%)`,
+    ...(edgeFade > 0
+      ? [
+          `linear-gradient(transparent, black ${edge}, black calc(100% - ${edge}), transparent)`,
+        ]
+      : []),
+  ].join(', ');
   return (
     <div
       ref={ref}
       data-revealed={isRevealed}
       className="activity-scene absolute inset-y-0 right-0 overflow-hidden"
-      style={{ width: toRem(width), maskImage: mask, WebkitMaskImage: mask }}
+      style={
+        {
+          '--scene-turn': turn,
+          width: toRem(width),
+          maskImage: mask,
+          WebkitMaskImage: mask,
+          WebkitMaskComposite: 'source-in',
+          maskComposite: 'intersect',
+        } as SceneStyle
+      }
     >
       {children}
     </div>
@@ -142,6 +168,7 @@ const FIGURE_WINDOW = 215;
 const FIGURE_CENTER = 115;
 /** Taller than any card, so the figure always runs off the bottom. */
 const FIGURE_HEIGHT = 360;
+const FIGURE_EDGE_FADE = 30;
 
 const Figure = ({
   drawing,
@@ -162,7 +189,12 @@ const Figure = ({
   const parts = Object.entries(drawing.parts) as [BodyPartId, string][];
 
   return (
-    <SceneWindow width={FIGURE_WINDOW} fade={[9, 25]}>
+    <SceneWindow
+      width={FIGURE_WINDOW}
+      turn={1}
+      fade={[9, 25]}
+      edgeFade={FIGURE_EDGE_FADE}
+    >
       <svg {...frame} className="absolute top-0 max-w-none">
         <path d={drawing.outline} className="fill-surface-highlight/45" />
         {parts
@@ -244,7 +276,7 @@ const Marker = ({
 const Track = ({ minutes }: { minutes: readonly number[] }) => {
   const lanes = useMemo(() => buildTrackLanes(minutes), [minutes]);
   return (
-    <SceneWindow width={TRACK_VIEW.width} fade={[10, 42]}>
+    <SceneWindow width={TRACK_VIEW.width} turn={2} fade={[10, 42]}>
       <svg
         data-testid="activity-track"
         viewBox={`0 0 ${TRACK_VIEW.width} ${TRACK_VIEW.height}`}
@@ -290,7 +322,7 @@ const Route = ({
   elevation: ReturnType<typeof buildElevationShape>;
 }) => (
   <>
-    <SceneWindow width={ROUTE_VIEW.width} fade={[0, 24]}>
+    <SceneWindow width={ROUTE_VIEW.width} turn={2} fade={[0, 24]}>
       <svg
         data-testid="activity-route"
         viewBox={`0 0 ${ROUTE_VIEW.width} ${ROUTE_VIEW.height}`}
@@ -323,7 +355,12 @@ const Elevation = ({
       data-revealed={isRevealed}
       data-testid="activity-elevation"
       className="activity-scene absolute inset-x-0 bottom-0"
-      style={{ height: toRem(ELEVATION_VIEW.height) }}
+      style={
+        {
+          '--scene-turn': 2,
+          height: toRem(ELEVATION_VIEW.height),
+        } as SceneStyle
+      }
     >
       <svg
         viewBox={`0 0 ${ELEVATION_VIEW.width} ${ELEVATION_VIEW.height}`}

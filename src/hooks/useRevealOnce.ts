@@ -12,9 +12,9 @@ const playedKeys = new Set<string>();
  * screens mount together, so an entrance that ran on mount would be over before
  * anyone swiped to it. True from the start when nothing may move.
  *
- * It starts in the middle of a swipe. An entrance that is still running when the
- * swipe lands can make that frame flicker on a phone, so it must be over within
- * about 300ms.
+ * It starts in the middle of a swipe, where many moving layers make a phone
+ * flicker. Keep the entrance light, and over within about 500ms: the slides change
+ * their layers soon after they land.
  *
  * An element that is mounted anew on every Back needs a `playedKey`, or it would
  * play again each time.

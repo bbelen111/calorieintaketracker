@@ -1158,17 +1158,18 @@
      every frame made that swipe flicker on phones. `translate`, because the steps
      already use `transform`. */
   .activity-scene {
-    --scene-rise: 10px;
-    /* Over before the swipe lands (hooks/useRevealOnce.ts). */
-    --scene-enter: 240ms cubic-bezier(0.22, 1, 0.36, 1);
+    /* One card after the other, each a little past its place and back. */
+    --scene-delay: calc(var(--scene-turn, 0) * 60ms);
+    --scene-move: 340ms cubic-bezier(0.3, 1.45, 0.5, 1) var(--scene-delay);
+    --scene-fade: 160ms ease-out var(--scene-delay);
     transition:
-      opacity var(--scene-enter),
-      translate var(--scene-enter);
+      opacity var(--scene-fade),
+      translate var(--scene-move);
   }
 
   .activity-scene[data-revealed='false'] {
     opacity: 0;
-    translate: 0 var(--scene-rise);
+    translate: 0 28px;
   }
 
   /* The week on the Steps card. The goal line runs just under the button and a
@@ -1181,11 +1182,18 @@
     gap: 0.45rem;
     mask-image: linear-gradient(90deg, rgb(0 0 0 / 0.1), black 50%);
     -webkit-mask-image: linear-gradient(90deg, rgb(0 0 0 / 0.1), black 50%);
-    --scene-rise: 30%;
+    transform-origin: bottom;
     transition:
       transform 240ms cubic-bezier(0.32, 0.72, 0, 1),
-      opacity var(--scene-enter),
-      translate var(--scene-enter);
+      opacity var(--scene-fade),
+      scale 380ms cubic-bezier(0.22, 1, 0.36, 1) var(--scene-delay);
+  }
+
+  /* The week grows out of the card's floor, and never past its size: that redraws
+     it larger in the middle of the swipe, which then flickers. */
+  .activity-steps-week[data-revealed='false'] {
+    translate: none;
+    scale: 1 0.3;
   }
 
   .activity-steps-week[data-footer='true'] {
@@ -2753,12 +2761,12 @@
      sliding frame as the phase chart's, held back until then. */
   .chart-reveal-frame,
   .chart-reveal-lines {
-    /* Over before the swipe lands (hooks/useRevealOnce.ts), like the fills below. */
-    transition: transform 280ms cubic-bezier(0.33, 0, 0.2, 1);
+    /* Short, like the fills below: see hooks/useRevealOnce.ts. */
+    transition: transform 420ms cubic-bezier(0.33, 0, 0.2, 1);
   }
 
   .chart-reveal-now {
-    transition: opacity 100ms ease-out 180ms;
+    transition: opacity 140ms ease-out 280ms;
   }
 
   [data-revealed='false'] {
@@ -2791,11 +2799,11 @@
   }
 
   .tracker-fill-bar {
-    animation: trackerFillBar 260ms cubic-bezier(0.33, 0, 0.2, 1) backwards;
+    animation: trackerFillBar 420ms cubic-bezier(0.33, 0, 0.2, 1) backwards;
   }
 
   .tracker-fill-ring {
-    animation: trackerFillRing 240ms cubic-bezier(0.33, 0, 0.2, 1) backwards;
+    animation: trackerFillRing 360ms cubic-bezier(0.33, 0, 0.2, 1) backwards;
   }
 
   .tracker-fill-rings > :nth-last-child(2) .tracker-fill-ring {
