@@ -49,18 +49,20 @@ const EDGE_FADE = toRem(30);
 
 /** The part of the picture between the text and the card's right edge. */
 const SceneWindow = ({
+  playedKey,
   width,
   turn,
   fade,
   children,
 }: {
+  playedKey: string;
   width: number;
   turn: SceneStyle['--scene-turn'];
   /** Where the picture starts to show, and where it is fully there (%). */
   fade: readonly [from: number, to: number];
   children: ReactNode;
 }) => {
-  const { ref, isRevealed } = useRevealOnce();
+  const { ref, isRevealed } = useRevealOnce({ playedKey });
   // On the window and not on the picture, which each crop places differently.
   const mask = [
     `linear-gradient(90deg, transparent ${fade[0]}%, black ${fade[1]}%)`,
@@ -114,7 +116,7 @@ export const StepsScene = memo(function StepsScene({
   stepGoal: number;
   hasFooter: boolean;
 }) {
-  const { ref, isRevealed } = useRevealOnce();
+  const { ref, isRevealed } = useRevealOnce({ playedKey: 'activity-steps' });
   const top = Math.max(
     stepGoal > 0 ? stepGoal * GOAL_HEADROOM : 0,
     ...days.map((day) => day.steps),
@@ -183,7 +185,12 @@ const Figure = ({
   const parts = Object.entries(drawing.parts) as [BodyPartId, string][];
 
   return (
-    <SceneWindow width={FIGURE_WINDOW} turn={1} fade={[9, 25]}>
+    <SceneWindow
+      playedKey="activity-workout"
+      width={FIGURE_WINDOW}
+      turn={1}
+      fade={[9, 25]}
+    >
       <svg {...frame} className="absolute top-0 max-w-none">
         <path d={drawing.outline} className="fill-surface-highlight/45" />
         {parts
@@ -265,7 +272,12 @@ const Marker = ({
 const Track = ({ minutes }: { minutes: readonly number[] }) => {
   const lanes = useMemo(() => buildTrackLanes(minutes), [minutes]);
   return (
-    <SceneWindow width={TRACK_VIEW.width} turn={2} fade={[10, 42]}>
+    <SceneWindow
+      playedKey="activity-cardio"
+      width={TRACK_VIEW.width}
+      turn={2}
+      fade={[10, 42]}
+    >
       <svg
         data-testid="activity-track"
         viewBox={`0 0 ${TRACK_VIEW.width} ${TRACK_VIEW.height}`}
@@ -311,7 +323,12 @@ const Route = ({
   elevation: ReturnType<typeof buildElevationShape>;
 }) => (
   <>
-    <SceneWindow width={ROUTE_VIEW.width} turn={2} fade={[0, 24]}>
+    <SceneWindow
+      playedKey="activity-cardio"
+      width={ROUTE_VIEW.width}
+      turn={2}
+      fade={[0, 24]}
+    >
       <svg
         data-testid="activity-route"
         viewBox={`0 0 ${ROUTE_VIEW.width} ${ROUTE_VIEW.height}`}
@@ -337,7 +354,9 @@ const Elevation = ({
   line,
   area,
 }: NonNullable<ReturnType<typeof buildElevationShape>>) => {
-  const { ref, isRevealed } = useRevealOnce();
+  const { ref, isRevealed } = useRevealOnce({
+    playedKey: 'activity-elevation',
+  });
   return (
     <div
       ref={ref}

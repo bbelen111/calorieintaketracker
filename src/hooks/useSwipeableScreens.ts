@@ -21,6 +21,7 @@ import {
   normalizePosition,
   removeEdgeResistance,
   resolveCarouselStride,
+  resolveMovingClip,
   resolveRestingClip,
   resolveSettlePositionAt,
   resolveSettleTarget,
@@ -365,8 +366,17 @@ export const useSwipeableScreens = (
         // WebViews to reallocate/re-rasterize full-screen GPU backing tiles on
         // every frame of in-screen height animations (accordions, presets).
         if (isCarouselMoving) {
+          // Only the two screens in view are drawn whole. All five took most of an
+          // Android WebView's memory for drawing, and the one coming in had holes.
+          // A whole one stays so until the carousel rests.
           element.style.willChange = 'transform';
-          element.style.clipPath = '';
+          if (element.style.clipPath) {
+            const from = slideOffsetsRef.current[index];
+            element.style.clipPath = resolveMovingClip(
+              teleport ? offset : from,
+              offset
+            );
+          }
         } else if (!element.style.willChange) {
           // Moved while trimmed, as by a new screen order.
           element.style.clipPath = resolveRestingClip(offset);

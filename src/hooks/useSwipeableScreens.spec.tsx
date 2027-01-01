@@ -609,7 +609,7 @@ describe('useSwipeableScreens', () => {
     expect(neighbourSlide.style.willChange).toBe('');
   });
 
-  it('trims the screens out of view at rest, and never while they move', () => {
+  it('draws only the two screens in view whole while it moves, and one at rest', () => {
     const { view } = mountCarousel({ initialScreen: 2 });
     const viewport = view.getByTestId('viewport');
     const clips = () =>
@@ -621,8 +621,9 @@ describe('useSwipeableScreens', () => {
     expect(isTrimmed()).toEqual([true, true, false, true, true]);
     expect(clips()[0]).toBe('inset(100%)');
 
+    const both = [true, true, false, false, true];
     drag(viewport, 300, 160);
-    expect(isTrimmed()).toEqual([false, false, false, false, false]);
+    expect(isTrimmed()).toEqual(both);
 
     act(() => {
       fireEvent.mouseUp(viewport);
@@ -631,7 +632,7 @@ describe('useSwipeableScreens', () => {
       vi.advanceTimersByTime(CAROUSEL_SETTLE_MS + 50);
     });
     // The screen that was left still slides its edge back in.
-    expect(isTrimmed()).toEqual([false, false, false, false, false]);
+    expect(isTrimmed()).toEqual(both);
 
     act(() => {
       vi.advanceTimersByTime(300);

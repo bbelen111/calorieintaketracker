@@ -23,6 +23,7 @@ import {
   normalizePosition,
   removeEdgeResistance,
   resolveCarouselStride,
+  resolveMovingClip,
   resolveRestingClip,
   resolveSettlePositionAt,
   resolveSettleTarget,
@@ -651,4 +652,17 @@ test('a resting slide keeps only the edge that shows', () => {
   assert.equal(resolveRestingClip(-1), `inset(-40px -40px -9999px ${edge})`);
   assert.equal(resolveRestingClip(2), 'inset(100%)');
   assert.equal(resolveRestingClip(-4), 'inset(100%)');
+});
+
+test('a moving slide is whole only once more than its edge comes into view', () => {
+  // In view, coming in, going out, and passing through on a jump.
+  assert.equal(resolveMovingClip(0, -0.4), '');
+  assert.equal(resolveMovingClip(1, 0.6), '');
+  assert.equal(resolveMovingClip(0, 1), '');
+  assert.equal(resolveMovingClip(1, -1), '');
+  // Out of view all the way: the edge that may peek in, never a full layer.
+  assert.equal(resolveMovingClip(2, 1), resolveRestingClip(1));
+  assert.equal(resolveMovingClip(-2, -1), resolveRestingClip(-1));
+  assert.equal(resolveMovingClip(1, 1.4), resolveRestingClip(1));
+  assert.equal(resolveMovingClip(2, 1.6), resolveRestingClip(1));
 });

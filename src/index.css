@@ -675,10 +675,11 @@
     /* Holds the screens out of view at their top while the page scrolls;
        useSwipeableScreens writes `top`. */
     position: sticky;
-    /* A change inside one screen never lays out or restyles the other four.
+    /* A change inside one screen never lays out the other four. Not `style` too:
+       Chrome then draws both slides anew as the page changes height at a landing.
        Layout containment also keeps the content of the slides that
        useSwipeableScreens holds at `max-height: 0` out of the page's scroll. */
-    contain: layout style;
+    contain: layout;
   }
 
   /*
@@ -1256,9 +1257,11 @@
     color: rgb(var(--muted));
   }
 
+  /* No translate3d in a resting state, here or in the pill below: it keeps a layer
+     even when hidden, and the whole screen after it then needs a second one. */
   .hub-title-part {
     opacity: 0;
-    transform: translate3d(12px, 0, 0);
+    transform: translateX(12px);
     transition:
       opacity 125ms ease-in,
       transform 170ms cubic-bezier(0.33, 0.3, 0.5, 1);
@@ -1266,7 +1269,7 @@
 
   .hub-title[data-open='true'] .hub-title-part {
     opacity: 1;
-    transform: translate3d(0, 0, 0);
+    transform: translateX(0);
     transition:
       opacity 150ms ease-out,
       transform 270ms cubic-bezier(0.22, 1, 0.36, 1);
@@ -1300,11 +1303,11 @@
   }
 
   .hub-title-word[data-place='above'] {
-    transform: translate3d(0, -70%, 0);
+    transform: translateY(-70%);
   }
 
   .hub-title-word[data-place='below'] {
-    transform: translate3d(0, 70%, 0);
+    transform: translateY(70%);
   }
 
   /* Tab header action pill (common/HeaderMorphPill.tsx). The blue plate slides
@@ -1317,7 +1320,7 @@
     --pill-rest: auto;
     --pill-rest-shift: 0%;
     --pill-back-shift: calc(100% - var(--pill-back));
-    --pill-back-exit: translate3d(-12px, 0, 0) scale(0.8);
+    --pill-back-exit: translateX(-12px) scale(0.8);
     width: var(--pill-rest);
   }
 
@@ -1327,8 +1330,8 @@
 
   .header-pill-activity {
     --pill-back: 2.75rem;
-    --pill-exit: translate3d(28px, 0, 0) scale(0.8);
-    --pill-exit-last: translate3d(12px, 0, 0) scale(0.8);
+    --pill-exit: translateX(28px) scale(0.8);
+    --pill-exit-last: translateX(12px) scale(0.8);
   }
 
   .header-pill-logbook {
@@ -1344,7 +1347,7 @@
       --pill-back: var(--pill-back-label);
       --pill-back-shift: calc(100% - var(--pill-back));
       --pill-rest: calc(3.9rem + 5.2rem * var(--font-scale));
-      --pill-exit: translate3d(16px, 0, 0) scale(0.8);
+      --pill-exit: translateX(16px) scale(0.8);
     }
   }
 
@@ -1364,12 +1367,12 @@
 
   .header-pill-plate {
     box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.12);
-    transform: translate3d(var(--pill-rest-shift), 0, 0);
+    transform: translateX(var(--pill-rest-shift));
     transition: transform 270ms var(--pill-curve);
   }
 
   .header-pill[data-open='true'] .header-pill-plate {
-    transform: translate3d(var(--pill-back-shift), 0, 0);
+    transform: translateX(var(--pill-back-shift));
   }
 
   .header-pill-glow {
