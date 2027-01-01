@@ -44,32 +44,27 @@ const toRem = (px: number): string => `${px / ROOT_PX}rem`;
 /** The cards' pictures come in by turns: Steps, then Workouts, then Cardio. */
 type SceneStyle = CSSProperties & { '--scene-turn': 0 | 1 | 2 };
 
+/** How far pictures fade towards the card's top and bottom edge. */
+const EDGE_FADE = toRem(30);
+
 /** The part of the picture between the text and the card's right edge. */
 const SceneWindow = ({
   width,
   turn,
   fade,
-  edgeFade = 0,
   children,
 }: {
   width: number;
   turn: SceneStyle['--scene-turn'];
   /** Where the picture starts to show, and where it is fully there (%). */
   fade: readonly [from: number, to: number];
-  /** How far the picture fades towards the card's top and bottom edge. */
-  edgeFade?: number;
   children: ReactNode;
 }) => {
   const { ref, isRevealed } = useRevealOnce();
-  const edge = toRem(edgeFade);
   // On the window and not on the picture, which each crop places differently.
   const mask = [
     `linear-gradient(90deg, transparent ${fade[0]}%, black ${fade[1]}%)`,
-    ...(edgeFade > 0
-      ? [
-          `linear-gradient(transparent, black ${edge}, black calc(100% - ${edge}), transparent)`,
-        ]
-      : []),
+    `linear-gradient(transparent, black ${EDGE_FADE}, black calc(100% - ${EDGE_FADE}), transparent)`,
   ].join(', ');
   return (
     <div
@@ -168,7 +163,6 @@ const FIGURE_WINDOW = 215;
 const FIGURE_CENTER = 115;
 /** Taller than any card, so the figure always runs off the bottom. */
 const FIGURE_HEIGHT = 360;
-const FIGURE_EDGE_FADE = 30;
 
 const Figure = ({
   drawing,
@@ -189,12 +183,7 @@ const Figure = ({
   const parts = Object.entries(drawing.parts) as [BodyPartId, string][];
 
   return (
-    <SceneWindow
-      width={FIGURE_WINDOW}
-      turn={1}
-      fade={[9, 25]}
-      edgeFade={FIGURE_EDGE_FADE}
-    >
+    <SceneWindow width={FIGURE_WINDOW} turn={1} fade={[9, 25]}>
       <svg {...frame} className="absolute top-0 max-w-none">
         <path d={drawing.outline} className="fill-surface-highlight/45" />
         {parts

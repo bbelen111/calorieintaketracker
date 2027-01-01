@@ -1180,8 +1180,15 @@
     height: calc((var(--activity-hero-body) + var(--spacing) * 7.5) * 1.2);
     padding-inline: 0.5rem 0.9rem;
     gap: 0.45rem;
-    mask-image: linear-gradient(90deg, rgb(0 0 0 / 0.1), black 50%);
-    -webkit-mask-image: linear-gradient(90deg, rgb(0 0 0 / 0.1), black 50%);
+    /* Fades at the floor like the other pictures (EDGE_FADE in
+       common/ActivityScenes.tsx). The columns end well below the card's top. */
+    --week-mask:
+      linear-gradient(90deg, rgb(0 0 0 / 0.1), black 50%),
+      linear-gradient(0deg, transparent, black calc(30rem / 13.5));
+    -webkit-mask-image: var(--week-mask);
+    mask-image: var(--week-mask);
+    -webkit-mask-composite: source-in;
+    mask-composite: intersect;
     transform-origin: bottom;
     transition:
       transform 240ms cubic-bezier(0.32, 0.72, 0, 1),

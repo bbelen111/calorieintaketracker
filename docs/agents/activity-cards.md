@@ -46,7 +46,7 @@ The mockups show sessions with sets, weights and single muscles, which the app d
 - **Colours:** tokens only. The lit colour is `accent-green` / `accent-blue` for Steps, `accent-blue` for Workouts and `accent-red` for Cardio; everything unlit is `surface-highlight`. Check a light theme and a dark one.
 - **Loading:** a drawing is 30-40 KB, so `loadFigure.ts` imports only the one shown. Never import a drawing statically. Route details are read from Dexie only when the latest session has `hasDetails`.
 - **Motion:** pictures come in once, when first on screen (`useRevealOnce`), because all carousel screens mount together. With reduced or no motion they are simply there. Each picture moves as **one piece**, 60ms after the one above it (`--scene-turn`): the week of steps grows out of the card's floor, the other two rise a little past their place and back. Do not let the steps grow past full size, as that redraws them mid-swipe. Do not animate its parts (bars, muscles, markers) or `stroke-dashoffset`: that took a layer per part and a redraw on every frame, and the first swipe to Activity flickered on a phone.
-- **The figure fades at the card's top and bottom edge** (`edgeFade` on `SceneWindow`). The fade is on the window and not on the figure, which each crop places differently, and shares the one mask that fades the left side.
+- **Pictures fade at the card's top and bottom edge** (`EDGE_FADE`). The fade is on `SceneWindow` and not on the picture, as each crop places the figure differently, and shares the one mask that fades the left side. The steps fade only at the floor (`.activity-steps-week`): they never reach the top. The elevation strip does not fade, as it is too low.
 
 ## The body figure
 
