@@ -429,10 +429,19 @@ const AdherenceSplitCell = ({
           </p>
         </>
       ) : (
-        <div className={SPLIT_VALUE_ROW_CLASS}>
-          <p className={`${SPLIT_VALUE_CLASS} text-muted`}>—</p>
-          <p className={`${SPLIT_SIGNAL_CLASS} text-muted`}>{emptyText}</p>
-        </div>
+        <>
+          <div className={SPLIT_VALUE_ROW_CLASS}>
+            <p className={`${SPLIT_VALUE_CLASS} text-muted`}>—</p>
+            <p className={`${SPLIT_SIGNAL_CLASS} text-muted`}>{emptyText}</p>
+          </div>
+          {/* Today never counts until it is over, so say what fills the cell. */}
+          <p
+            data-testid="goal-plan-adherence-caption"
+            className={SPLIT_CAPTION_CLASS}
+          >
+            Requires 1 full day
+          </p>
+        </>
       )}
     </div>
   );

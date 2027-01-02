@@ -218,6 +218,25 @@ describe('GoalPlanCard', () => {
     ).toBeNull();
   });
 
+  it('goal state: food logged only today still asks for a full day', () => {
+    renderCard({
+      onOpenDayLedger: vi.fn(),
+      dailySnapshots: { [TODAY]: snapshot(TODAY, 300) },
+      weightEntries: [
+        { date: '2026-11-12', weight: 80 },
+        { date: '2026-11-19', weight: 79.6 },
+        { date: '2026-11-26', weight: 79.2 },
+      ],
+    });
+    expect(screen.getByTestId('goal-plan-adherence')).toHaveTextContent(
+      'Log meals'
+    );
+    expect(screen.getByTestId('goal-plan-adherence-caption')).toHaveTextContent(
+      'Requires 1 full day'
+    );
+    expect(screen.queryByTestId('goal-plan-strip')).not.toBeInTheDocument();
+  });
+
   it('goal state: adherence strip colors on-target green, off-target orange, unjudged slate, and unlogged grey', () => {
     renderCard({
       dailySnapshots: {
@@ -518,6 +537,9 @@ describe('GoalPlanCard', () => {
     );
     expect(screen.getByTestId('goal-plan-adherence')).toHaveTextContent(
       'No logs yet'
+    );
+    expect(screen.getByTestId('goal-plan-adherence-caption')).toHaveTextContent(
+      'Requires 1 full day'
     );
     expect(screen.queryByTestId('goal-plan-strip')).not.toBeInTheDocument();
     expect(
