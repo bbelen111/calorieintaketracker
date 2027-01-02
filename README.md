@@ -355,7 +355,7 @@ src/
 │   ├─ useContentRefresh.ts        # Subtle refresh cue for always-mounted dual panels
 │   └─ useNetworkStatus.ts         # Online/offline detection
 ├─ constants/
-│   ├─ appearance/                 # Backdrop styles + UI scale + motion + Home hero metric registry
+│   ├─ appearance/                 # UI scale + motion + Home hero metric registry
 │   ├─ activity/                   # Activity multipliers, presets, and Activity hero ordering (`activityHeroes.ts`)
 │   ├─ cardio/                     # Cardio metadata and cadence/ambulatory flags
 │   ├─ food/                       # Food category metadata + bundled foodDatabase.sqlite
@@ -809,7 +809,7 @@ The phase maths live in `utils/phases/` (see `docs/agents/phases.md`).
 
 Theme keys, CSS classes and native colors are defined together in `SettingsModal` (`THEME_OPTIONS`), `utils/theme.ts` (`THEME_CONFIG` / `NATIVE_THEME_RGB` / `getThemeClass`) and `index.css` (`.theme-*` blocks).
 
-**Screen background** is a separate preference (`userData.backdropStyle`, Settings → Appearance → Background): **Spotlight** (default — a primary zenith halo over a dissolving dot matrix), **Gradient** (the original diagonal slate wash) or **Plain** (flat theme background). `App.tsx` publishes it as `data-backdrop` on `<html>`; all three variants resolve from the active theme's tokens, so adding a theme does not require new backdrop artwork.
+**Screen background** is the Spotlight on every theme: a primary zenith halo over a dissolving dot matrix (`.app-backdrop`). It resolves from the active theme's tokens, so adding a theme does not require new backdrop artwork.
 
 ### Semantic Tokens
 
@@ -847,7 +847,7 @@ Each theme hardcodes its own accent values, so the shade differs per theme: dark
 12. **Platform branches go through `utils/platform.ts`** — Never hand-write `Capacitor.getPlatform()` comparisons, and only call the plugin APIs the platform actually owns
 13. **Step estimates are labelled and frozen** — `resolveStepInputForDate` is the only step resolver; injected Calorie-Target steps must render with `Est.` provenance and be recorded as `stepSource: 'calorie_target'` in that day's snapshot
 14. **Calendar cells show progress, not verdicts** — `HeroProgressOutline` rims only; the on-target verdict belongs in the Day Preview, and future dates are never selectable
-15. **Backdrop and modal entrance are contracts** — `backdropStyle` is a `data-backdrop` preference over theme tokens, and `ModalShell`'s staged `prepare → entering → entered` lifecycle must not be bypassed
+15. **Backdrop and modal entrance are contracts** — `.app-backdrop` is one Spotlight drawn from theme tokens, and `ModalShell`'s staged `prepare → entering → entered` lifecycle must not be bypassed
 
 ## 🔧 Configuration
 

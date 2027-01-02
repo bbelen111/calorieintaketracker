@@ -21,6 +21,8 @@ import {
   normalizePosition,
   removeEdgeResistance,
   resolveCarouselStride,
+  resolveMovingClip,
+  resolveRestingClip,
   resolveSettlePositionAt,
   resolveSettleTarget,
   resolveShortestScreenDelta,
@@ -28,6 +30,7 @@ import {
   wrapSlideOffset,
 } from '../utils/visuals/carouselLoop.ts';
 import { publishCarouselDragVars } from '../utils/visuals/carouselDragVars.ts';
+import { clickOnNextTap } from '../utils/visuals/tapAfterSwipe.ts';
 import { jumpPageTo } from './useScrollJumpCover.ts';
 import type {
   MouseEvent as ReactMouseEvent,
@@ -88,7 +91,8 @@ const measureElementWidth = (element: HTMLElement | null): number => {
   return Number.isFinite(width) && width > 0 ? width : 0;
 };
 
-// How long the carousel rests before its slides give up their GPU layers.
+// How long the carousel rests before its slides give up their GPU layers. Longer
+// than `PEEK_IN_MS`, which still moves a slide after the landing.
 const SLIDE_DEMOTE_DELAY_MS = 250;
 
 // The screen that was left goes back to its top out of sight: it settles this much
@@ -296,7 +300,10 @@ export const useSwipeableScreens = (
     }
   }, []);
 
-  // Dropping `will-change` repaints the slides into their parent layer. Wait
+  // Dropping `will-change` repaints the slides into their parent layer. A sticky
+  // slide keeps a layer of its own even then, so it is trimmed to the sliver that
+  // shows: whole, the four of them filled the memory an Android WebView has for
+  // drawing ahead, and any modal or hub came in with holes. Wait
   // until the carousel has been still for a moment, so that repaint never shares
   // a frame with the landing, and back-to-back swipes keep their layers.
   const scheduleSlideDemotion = useCallback(() => {
@@ -305,9 +312,12 @@ export const useSwipeableScreens = (
     }
     demoteTimerIdRef.current = window.setTimeout(() => {
       demoteTimerIdRef.current = null;
-      slideElementsRef.current.forEach((element) => {
+      slideElementsRef.current.forEach((element, index) => {
         if (element) {
           element.style.willChange = '';
+          element.style.clipPath = resolveRestingClip(
+            slideOffsetsRef.current[index]
+          );
         }
       });
     }, SLIDE_DEMOTE_DELAY_MS);
@@ -356,7 +366,20 @@ export const useSwipeableScreens = (
         // WebViews to reallocate/re-rasterize full-screen GPU backing tiles on
         // every frame of in-screen height animations (accordions, presets).
         if (isCarouselMoving) {
+          // Only the two screens in view are drawn whole. All five took most of an
+          // Android WebView's memory for drawing, and the one coming in had holes.
+          // A whole one stays so until the carousel rests.
           element.style.willChange = 'transform';
+          if (element.style.clipPath) {
+            const from = slideOffsetsRef.current[index];
+            element.style.clipPath = resolveMovingClip(
+              teleport ? offset : from,
+              offset
+            );
+          }
+        } else if (!element.style.willChange) {
+          // Moved while trimmed, as by a new screen order.
+          element.style.clipPath = resolveRestingClip(offset);
         }
         element.style.transition = teleport ? 'none' : transition;
         element.style.transform = buildSlideTransform(offset, index);
@@ -508,6 +531,7 @@ export const useSwipeableScreens = (
             }
           );
           node.style.willChange = '';
+          node.style.clipPath = resolveRestingClip(offsets[index]);
           node.style.transition = 'none';
           node.style.transform = buildSlideTransform(offsets[index], index);
           node.style.maxHeight = index === scrollOwnerRef.current ? '' : '0px';
@@ -1057,6 +1081,9 @@ export const useSwipeableScreens = (
   );
 
   const handleTouchEnd = useCallback(() => {
+    if (gestureRef.current.hasDirection) {
+      clickOnNextTap();
+    }
     finishSwipe();
   }, [finishSwipe]);
 

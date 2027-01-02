@@ -8,7 +8,6 @@ import {
   isMotionOff,
   prefersReducedMotion,
 } from '../utils/visuals/motionPreference.ts';
-import { BACKDROP_STYLE_ATTRIBUTE } from '../constants/appearance/backdrop.ts';
 
 interface JumpingTab {
   /** The tab's own header card. */
@@ -28,11 +27,6 @@ export type CoverScrollJump = (
   tab?: JumpingTab,
   from?: number
 ) => number;
-
-// The gradient spans the whole page, so it shifts when only the height changes.
-const isBackdropPageSized = () =>
-  document.documentElement.getAttribute(BACKDROP_STYLE_ATTRIBUTE) ===
-  'gradient';
 
 export const jumpPageTo = (top: number) =>
   window.scrollTo({ top, behavior: 'instant' });
@@ -180,7 +174,7 @@ export const useScrollJumpCover = () => {
 
       const scrolledNow = window.scrollY;
       const from = prev ?? scrolledNow;
-      if (from === top && !isBackdropPageSized()) return 0;
+      if (from === top) return 0;
 
       finishScreenChange();
       const running = runningRef.current;
@@ -332,11 +326,8 @@ export const useScrollJumpCover = () => {
       header.style.translate = isHeaderAway ? `0 ${scrolledBy}px` : '';
       header.style.willChange = 'transform';
       veil.style.willChange = 'opacity';
-      // The backdrop at the top. A page-sized one is only known once the page has
-      // its new height, so that waits for the landing.
-      if (!isBackdropPageSized()) {
-        placeVeil(veil, scrolledBy, 0, scrolledBy + window.innerHeight);
-      }
+      // The backdrop at the top.
+      placeVeil(veil, scrolledBy, 0, scrolledBy + window.innerHeight);
       followScreenChange(0, false);
     },
     [cancelRunning, finishScreenChange, followScreenChange]
@@ -354,7 +345,6 @@ export const useScrollJumpCover = () => {
     const running = runningRef.current;
     const arriving = running.get(header);
     running.delete(header);
-    const pageHeight = veil.parentElement?.offsetHeight;
     jumpPageTo(0);
     change.hasLanded = true;
 
@@ -369,20 +359,6 @@ export const useScrollJumpCover = () => {
       running.set(header, arriving);
     } else {
       finishScreenChange();
-    }
-
-    if (isBackdropPageSized() && typeof veil.animate === 'function') {
-      veil.style.opacity = '';
-      placeVeil(veil, 0, change.scrolledBy, pageHeight);
-      const fade = veil.animate([{ opacity: 1 }, { opacity: 0 }], {
-        duration: CAROUSEL_SETTLE_MS,
-        easing: 'ease-out',
-      });
-      fade.onfinish = () => {
-        running.delete(veil);
-        veil.style.visibility = 'hidden';
-      };
-      running.set(veil, fade);
     }
   }, [coverScrollJump, finishScreenChange]);
 

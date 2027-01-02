@@ -675,10 +675,11 @@
     /* Holds the screens out of view at their top while the page scrolls;
        useSwipeableScreens writes `top`. */
     position: sticky;
-    /* A change inside one screen never lays out or restyles the other four.
+    /* A change inside one screen never lays out the other four. Not `style` too:
+       Chrome then draws both slides anew as the page changes height at a landing.
        Layout containment also keeps the content of the slides that
        useSwipeableScreens holds at `max-height: 0` out of the page's scroll. */
-    contain: layout style;
+    contain: layout;
   }
 
   /*
@@ -943,6 +944,13 @@
     }
   }
 
+  /* The cards keep their layers until the switch is over (`settled`). Without this
+     Chrome draws them all again as their fade ends, and once more as they stop
+     while the header still moves; phones then show holes for a frame. */
+  :is(.tab-drill-forward, .tab-drill-back) > * > [data-drill-card] {
+    will-change: transform, opacity;
+  }
+
   .tab-drill-forward > * > [data-drill-card] {
     animation: tabDrillCardForward 350ms cubic-bezier(0.22, 1, 0.36, 1)
       backwards;
@@ -1153,57 +1161,40 @@
   }
 
   /* The pictures on those cards (common/ActivityScenes.tsx) come in once, when
-     first on screen (hooks/useRevealOnce.ts). */
-  .activity-scene-rise,
-  .activity-scene-ground,
-  .activity-scene-lit,
-  .activity-scene-end {
+     first on screen (hooks/useRevealOnce.ts). Each moves as one piece, mask and
+     all: this runs during a swipe, and a layer per bar or a line that redraws on
+     every frame made that swipe flicker on phones. `translate`, because the steps
+     already use `transform`. */
+  .activity-scene {
+    /* One card after the other, each a little past its place and back. */
+    --scene-delay: calc(var(--scene-turn, 0) * 60ms);
+    --scene-move: 340ms cubic-bezier(0.3, 1.45, 0.5, 1) var(--scene-delay);
+    --scene-fade: 160ms ease-out var(--scene-delay);
     transition:
-      opacity 350ms cubic-bezier(0.22, 1, 0.36, 1),
-      transform 350ms cubic-bezier(0.22, 1, 0.36, 1);
-  }
-
-  .activity-scene-lit {
-    transition-duration: 500ms;
-    transition-delay: 180ms;
-  }
-
-  .activity-scene-end {
-    transition-delay: 560ms;
-  }
-
-  .activity-scene-ground {
-    transform-origin: bottom;
-  }
-
-  .activity-scene-draw {
-    transition: stroke-dashoffset 700ms cubic-bezier(0.22, 1, 0.36, 1);
+      opacity var(--scene-fade),
+      translate var(--scene-move);
   }
 
   .activity-scene[data-revealed='false'] {
-    .activity-scene-rise {
-      opacity: 0;
-      transform: translate3d(0, 10px, 0);
-    }
+    opacity: 0;
+    translate: 0 28px;
+  }
 
-    .activity-scene-lit,
-    .activity-scene-end {
-      opacity: 0;
-    }
+  /* What stands on the card's floor grows out of it. Moved down, the elevation
+     would start outside the card, never be on screen and so never come in. Never
+     past its size: that redraws it larger in the middle of the swipe, which then
+     flickers. */
+  .activity-scene-grows {
+    --scene-grow: 380ms cubic-bezier(0.22, 1, 0.36, 1) var(--scene-delay);
+    transform-origin: bottom;
+    transition:
+      opacity var(--scene-fade),
+      scale var(--scene-grow);
+  }
 
-    .activity-scene-ground {
-      opacity: 0;
-      transform: scaleY(0);
-    }
-
-    .activity-steps-day {
-      transform: scaleY(0);
-    }
-
-    /* Just past the start, or the round cap would show as a dot. */
-    .activity-scene-draw {
-      stroke-dashoffset: calc(var(--draw) + 0.05);
-    }
+  .activity-scene-grows[data-revealed='false'] {
+    translate: none;
+    scale: 1 0.3;
   }
 
   /* The week on the Steps card. The goal line runs just under the button and a
@@ -1214,9 +1205,19 @@
     height: calc((var(--activity-hero-body) + var(--spacing) * 7.5) * 1.2);
     padding-inline: 0.5rem 0.9rem;
     gap: 0.45rem;
-    mask-image: linear-gradient(90deg, rgb(0 0 0 / 0.1), black 50%);
-    -webkit-mask-image: linear-gradient(90deg, rgb(0 0 0 / 0.1), black 50%);
-    transition: transform 240ms cubic-bezier(0.32, 0.72, 0, 1);
+    /* Fades at the floor like the other pictures (EDGE_FADE in
+       common/ActivityScenes.tsx). The columns end well below the card's top. */
+    --week-mask:
+      linear-gradient(90deg, rgb(0 0 0 / 0.1), black 50%),
+      linear-gradient(0deg, transparent, black calc(30rem / 13.5));
+    -webkit-mask-image: var(--week-mask);
+    mask-image: var(--week-mask);
+    -webkit-mask-composite: source-in;
+    mask-composite: intersect;
+    transition:
+      transform 240ms cubic-bezier(0.32, 0.72, 0, 1),
+      opacity var(--scene-fade),
+      scale var(--scene-grow);
   }
 
   .activity-steps-week[data-footer='true'] {
@@ -1235,8 +1236,6 @@
     height: calc(var(--share) + 4rem);
     margin-bottom: -4rem;
     border-radius: 0.45rem;
-    transform-origin: bottom;
-    transition: transform 420ms cubic-bezier(0.22, 1, 0.36, 1);
   }
 
   /* New words on a Workouts / Cardio card (common/ActivitySessionCard.tsx). */
@@ -1265,9 +1264,11 @@
     color: rgb(var(--muted));
   }
 
+  /* No translate3d in a resting state, here or in the pill below: it keeps a layer
+     even when hidden, and the whole screen after it then needs a second one. */
   .hub-title-part {
     opacity: 0;
-    transform: translate3d(12px, 0, 0);
+    transform: translateX(12px);
     transition:
       opacity 125ms ease-in,
       transform 170ms cubic-bezier(0.33, 0.3, 0.5, 1);
@@ -1275,7 +1276,7 @@
 
   .hub-title[data-open='true'] .hub-title-part {
     opacity: 1;
-    transform: translate3d(0, 0, 0);
+    transform: translateX(0);
     transition:
       opacity 150ms ease-out,
       transform 270ms cubic-bezier(0.22, 1, 0.36, 1);
@@ -1309,11 +1310,11 @@
   }
 
   .hub-title-word[data-place='above'] {
-    transform: translate3d(0, -70%, 0);
+    transform: translateY(-70%);
   }
 
   .hub-title-word[data-place='below'] {
-    transform: translate3d(0, 70%, 0);
+    transform: translateY(70%);
   }
 
   /* Tab header action pill (common/HeaderMorphPill.tsx). The blue plate slides
@@ -1326,7 +1327,7 @@
     --pill-rest: auto;
     --pill-rest-shift: 0%;
     --pill-back-shift: calc(100% - var(--pill-back));
-    --pill-back-exit: translate3d(-12px, 0, 0) scale(0.8);
+    --pill-back-exit: translateX(-12px) scale(0.8);
     width: var(--pill-rest);
   }
 
@@ -1336,8 +1337,8 @@
 
   .header-pill-activity {
     --pill-back: 2.75rem;
-    --pill-exit: translate3d(28px, 0, 0) scale(0.8);
-    --pill-exit-last: translate3d(12px, 0, 0) scale(0.8);
+    --pill-exit: translateX(28px) scale(0.8);
+    --pill-exit-last: translateX(12px) scale(0.8);
   }
 
   .header-pill-logbook {
@@ -1353,7 +1354,7 @@
       --pill-back: var(--pill-back-label);
       --pill-back-shift: calc(100% - var(--pill-back));
       --pill-rest: calc(3.9rem + 5.2rem * var(--font-scale));
-      --pill-exit: translate3d(16px, 0, 0) scale(0.8);
+      --pill-exit: translateX(16px) scale(0.8);
     }
   }
 
@@ -1373,12 +1374,12 @@
 
   .header-pill-plate {
     box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.12);
-    transform: translate3d(var(--pill-rest-shift), 0, 0);
+    transform: translateX(var(--pill-rest-shift));
     transition: transform 270ms var(--pill-curve);
   }
 
   .header-pill[data-open='true'] .header-pill-plate {
-    transform: translate3d(var(--pill-back-shift), 0, 0);
+    transform: translateX(var(--pill-back-shift));
   }
 
   .header-pill-glow {
@@ -1647,32 +1648,6 @@
       rgb(0 0 0 / 0.48) 50%,
       transparent 92%
     );
-  }
-
-  :root[data-backdrop='gradient'] .app-backdrop {
-    background-color: rgb(var(--background));
-    background-image: linear-gradient(
-      to bottom right,
-      rgb(var(--background)),
-      rgb(var(--surface)),
-      rgb(var(--background))
-    );
-    background-size: auto;
-    background-position: 0 0;
-    background-repeat: no-repeat;
-  }
-
-  :root[data-backdrop='gradient'] .app-backdrop::before {
-    content: none;
-  }
-
-  :root[data-backdrop='plain'] .app-backdrop {
-    background-color: rgb(var(--background));
-    background-image: none;
-  }
-
-  :root[data-backdrop='plain'] .app-backdrop::before {
-    content: none;
   }
 
   /*
@@ -2112,6 +2087,25 @@
          stays invisible until unmounted. */
   .modal-content {
     transform-origin: center center;
+  }
+
+  /* A fullscreen sheet keeps its layer until it closes: moving it to new layers as
+     the entrance ended left parts of it undrawn for a frame. Its size follows the
+     screen, not its content. The values are those of its entrance. */
+  .modal-content.w-screen.h-screen[data-modal-phase='entered']:not(.closing) {
+    will-change: transform, opacity;
+  }
+
+  .modal-content.modal-content-fade.w-screen.h-screen[data-modal-phase='entered']:not(
+      .closing
+    ) {
+    will-change: opacity;
+  }
+
+  /* Under a fullscreen sheet at rest (utils/visuals/modalCover.ts): not drawn, so
+     it takes none of the tile memory the next sheet needs. */
+  [data-covered] {
+    clip-path: inset(100%);
   }
 
   .modal-content[data-modal-phase='prepare']:not(.closing) {
@@ -2767,11 +2761,12 @@
      sliding frame as the phase chart's, held back until then. */
   .chart-reveal-frame,
   .chart-reveal-lines {
-    transition: transform 700ms cubic-bezier(0.4, 0, 0.2, 1) 120ms;
+    /* Short, like the fills below: see hooks/useRevealOnce.ts. */
+    transition: transform 420ms cubic-bezier(0.33, 0, 0.2, 1);
   }
 
   .chart-reveal-now {
-    transition: opacity 260ms ease-out 640ms;
+    transition: opacity 140ms ease-out 280ms;
   }
 
   [data-revealed='false'] {
@@ -2804,21 +2799,19 @@
   }
 
   .tracker-fill-bar {
-    animation: trackerFillBar 600ms cubic-bezier(0.33, 0, 0.2, 1) 120ms
-      backwards;
+    animation: trackerFillBar 420ms cubic-bezier(0.33, 0, 0.2, 1) backwards;
   }
 
   .tracker-fill-ring {
-    animation: trackerFillRing 650ms cubic-bezier(0.33, 0, 0.2, 1) 420ms
-      backwards;
+    animation: trackerFillRing 360ms cubic-bezier(0.33, 0, 0.2, 1) backwards;
   }
 
   .tracker-fill-rings > :nth-last-child(2) .tracker-fill-ring {
-    animation-delay: 540ms;
+    animation-delay: 30ms;
   }
 
   .tracker-fill-rings > :last-child .tracker-fill-ring {
-    animation-delay: 660ms;
+    animation-delay: 60ms;
   }
 
   [data-revealed='false'] :is(.tracker-fill-bar, .tracker-fill-ring) {
@@ -2954,13 +2947,7 @@
     :is(
       .tracker-glide,
       .tracker-graph-point,
-      .activity-scene-rise,
-      .activity-scene-lit,
-      .activity-scene-end,
-      .activity-scene-ground,
-      .activity-scene-draw,
-      .activity-steps-week,
-      .activity-steps-day,
+      .activity-scene,
       .home-hero-glow,
       .chart-reveal-frame,
       .chart-reveal-lines,

@@ -196,6 +196,47 @@ export const resolveSlideOffsets = (
   });
 };
 
+// Room for a card's border and shadow at the edge of a trimmed slide.
+const TRIM_MARGIN_PX = 8;
+// Less than a pixel of a slide's width.
+const OFFSET_TOLERANCE = 0.001;
+
+/**
+ * The edge with which a slide peeks in from the right (`side` > 0) or the left. The
+ * far bottom inset is because the slides out of view have no height of their own
+ * and paint past it.
+ */
+const resolveEdgeClip = (side: number): string => {
+  const rest = `calc(100% - ${SCREEN_EDGE_PEEK_PX + TRIM_MARGIN_PX}px)`;
+  return side > 0
+    ? `inset(-40px ${rest} -9999px -40px)`
+    : `inset(-40px -40px -9999px ${rest})`;
+};
+
+/**
+ * `clip-path` for a slide at rest: whole when it is the screen in view, the sliver
+ * that peeks in when it is next to it, nothing further out. Its layer is then only
+ * as large as what shows.
+ */
+export const resolveRestingClip = (offset: number): string => {
+  const place = Math.round(toFinite(offset, 0));
+  if (place === 0) return '';
+  if (Math.abs(place) > 1) return 'inset(100%)';
+  return resolveEdgeClip(place);
+};
+
+/**
+ * The same for a slide on its way from one offset to another: whole when more than
+ * its edge comes into view, else only that edge, as it may peek in at the end.
+ */
+export const resolveMovingClip = (from: number, to: number): string => {
+  const nearest =
+    Math.sign(from) === Math.sign(to)
+      ? Math.min(Math.abs(from), Math.abs(to))
+      : 0;
+  return nearest < 1 - OFFSET_TOLERANCE ? '' : resolveEdgeClip(to);
+};
+
 /** Keep a position between the first (1) and last (N) screen. */
 export const clampPosition = (position: number, totalScreens: number): number =>
   Math.min(Math.max(toFinite(position, 1), 1), toScreenCount(totalScreens));

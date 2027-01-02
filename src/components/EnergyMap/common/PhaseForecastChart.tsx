@@ -93,9 +93,9 @@ export const PhaseForecastChart = memo(function PhaseForecastChart({
   const chartRef = useGraphRefresh(
     `${plan}|${runs.map(({ pathData }) => pathData).join('')}|${forecast}`
   );
-  const { ref: revealRef, isRevealed } = useRevealOnce(
-    `phase-card:${phase.id}`
-  );
+  const { ref: revealRef, isRevealed } = useRevealOnce({
+    playedKey: `phase-card:${phase.id}`,
+  });
   const draw = DRAW_CLASSES[size];
   const color = PHASE_LINE_COLORS[describeVerdict(phase, progress, today).tone];
   const weight = units.bodyWeight.format(latest?.weight ?? progress.weight, {

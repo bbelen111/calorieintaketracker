@@ -608,4 +608,66 @@ describe('useSwipeableScreens', () => {
     expect(activeSlide.style.willChange).toBe('');
     expect(neighbourSlide.style.willChange).toBe('');
   });
+
+  it('draws only the two screens in view whole while it moves, and one at rest', () => {
+    const { view } = mountCarousel({ initialScreen: 2 });
+    const viewport = view.getByTestId('viewport');
+    const clips = () =>
+      [0, 1, 2, 3, 4].map(
+        (index) => view.getByTestId(`slide-${index}`).style.clipPath
+      );
+    const isTrimmed = () => clips().map((clip) => clip !== '');
+
+    expect(isTrimmed()).toEqual([true, true, false, true, true]);
+    expect(clips()[0]).toBe('inset(100%)');
+
+    const both = [true, true, false, false, true];
+    drag(viewport, 300, 160);
+    expect(isTrimmed()).toEqual(both);
+
+    act(() => {
+      fireEvent.mouseUp(viewport);
+    });
+    act(() => {
+      vi.advanceTimersByTime(CAROUSEL_SETTLE_MS + 50);
+    });
+    // The screen that was left still slides its edge back in.
+    expect(isTrimmed()).toEqual(both);
+
+    act(() => {
+      vi.advanceTimersByTime(300);
+    });
+    expect(isTrimmed()).toEqual([true, true, true, false, true]);
+  });
+
+  it('clicks for the first tap after a swipe, which the browser may drop', () => {
+    const { view } = mountCarousel({ initialScreen: 2 });
+    const viewport = view.getByTestId('viewport');
+    const slide = view.getByTestId('slide-3');
+    const onClick = vi.fn();
+    slide.addEventListener('click', onClick);
+    const touchAt = (clientX: number) => ({
+      touches: [{ clientX, clientY: 100, target: slide }],
+    });
+    const tap = () => {
+      act(() => {
+        fireEvent.touchStart(slide, touchAt(200));
+        fireEvent.touchEnd(slide, { touches: [] });
+      });
+      act(() => {
+        vi.advanceTimersByTime(1);
+      });
+    };
+
+    tap();
+    expect(onClick).not.toHaveBeenCalled();
+
+    act(() => {
+      fireEvent.touchStart(viewport, touchAt(300));
+      fireEvent.touchMove(viewport, touchAt(160));
+      fireEvent.touchEnd(viewport, { touches: [] });
+    });
+    tap();
+    expect(onClick).toHaveBeenCalledTimes(1);
+  });
 });

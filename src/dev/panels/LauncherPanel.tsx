@@ -63,7 +63,6 @@ const THEME_KEYS = [
   'dusk',
   'midnight',
 ];
-const BACKDROP_KEYS = ['spotlight', 'gradient', 'plain'];
 const FONT_SCALE_KEYS = ['small', 'default', 'large', 'xlarge'];
 const DENSITY_KEYS = ['compact', 'default', 'comfortable'];
 const MOTION_KEYS = ['system', 'full', 'reduced', 'off'];
@@ -205,12 +204,6 @@ export const LauncherPanel = ({
           options={THEME_KEYS}
           value={userData.theme ?? 'auto'}
           onSelect={(value) => setField('theme', value)}
-        />
-        <PresetRow
-          label="Backdrop"
-          options={BACKDROP_KEYS}
-          value={userData.backdropStyle ?? 'spotlight'}
-          onSelect={(value) => setField('backdropStyle', value)}
         />
         <PresetRow
           label="Text size"

@@ -79,7 +79,6 @@ describe('useScrollJumpCover', () => {
     Element.prototype.animate = originalAnimate;
     vi.restoreAllMocks();
     resetMotionMode();
-    document.documentElement.removeAttribute('data-backdrop');
   });
 
   const jump = (from: number, to: number, pulledUpFrom?: number) => {
@@ -149,14 +148,9 @@ describe('useScrollJumpCover', () => {
     );
   });
 
-  it('covers a page that only changes height when the backdrop spans it', () => {
+  it('does nothing for a page that is already there', () => {
     jump(0, 0);
     expect(animate).not.toHaveBeenCalled();
-
-    document.documentElement.setAttribute('data-backdrop', 'gradient');
-    act(() => screen.getByRole('button').click());
-    expect(framesOf('veil')).toEqual([{ opacity: 1 }, { opacity: 0 }]);
-    expect(framesOf('header')).toBeUndefined();
   });
 
   it('only fades with reduced motion, and only jumps with motion off', () => {

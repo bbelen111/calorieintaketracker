@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { ModalShell } from './ModalShell.tsx';
 import { CapacitorMock } from '../../../tests/mocks/capacitor.ts';
+import { COVER_DELAY_MS } from '../../../utils/visuals/modalCover.ts';
 import { closeTopmostStackedModal } from '../../../utils/visuals/modalStack.ts';
 import {
   resetMotionMode,
@@ -459,5 +460,55 @@ describe('ModalShell entrance lifecycle', () => {
 
     expect(contentNode()).toHaveAttribute('data-modal-phase', 'entered');
     expect(rafQueue).toHaveLength(0);
+  });
+
+  it('hides the app under a fullscreen sheet at rest, and shows it as the exit starts', () => {
+    const root = document.createElement('div');
+    root.id = 'root';
+    document.body.append(root);
+    const isHidden = () => root.hasAttribute('data-covered');
+    const shell = (isClosing: boolean) => (
+      <ModalShell
+        isOpen
+        isClosing={isClosing}
+        contentClassName="fixed inset-0 w-screen h-screen bg-background"
+      >
+        <p>modal body</p>
+      </ModalShell>
+    );
+    const { rerender, unmount } = render(shell(false));
+
+    flushNextFrame();
+    flushNextFrame();
+    expect(isHidden()).toBe(false);
+    vi.useFakeTimers();
+    dispatchAnimationEnd(contentNode()!);
+    vi.advanceTimersByTime(COVER_DELAY_MS);
+    vi.useRealTimers();
+    expect(isHidden()).toBe(true);
+
+    rerender(shell(true));
+    expect(isHidden()).toBe(false);
+
+    unmount();
+    root.remove();
+  });
+
+  it('leaves the app visible under a sheet that does not fill the screen', () => {
+    const root = document.createElement('div');
+    root.id = 'root';
+    document.body.append(root);
+    renderShell({ contentClassName: 'p-6 w-full max-w-lg' });
+
+    flushNextFrame();
+    flushNextFrame();
+    vi.useFakeTimers();
+    dispatchAnimationEnd(contentNode()!);
+    vi.advanceTimersByTime(COVER_DELAY_MS);
+    vi.useRealTimers();
+    expect(contentNode()).toHaveAttribute('data-modal-phase', 'entered');
+    expect(root.hasAttribute('data-covered')).toBe(false);
+
+    root.remove();
   });
 });

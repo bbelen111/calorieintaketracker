@@ -117,10 +117,6 @@ import {
   normalizeMotionPreferenceKey,
 } from '../../../../constants/appearance/motion.ts';
 import {
-  BACKDROP_STYLE_OPTIONS,
-  normalizeBackdropStyleKey,
-} from '../../../../constants/appearance/backdrop.ts';
-import {
   ON_TARGET_TOLERANCE_OPTIONS,
   normalizeOnTargetTolerance,
 } from '../../../../constants/goals/onTarget.ts';
@@ -162,7 +158,7 @@ import { formatRelativeTime } from '../../../../utils/formatting/relativeTime.ts
 import { exportAllDataAsJSON } from '../../../../utils/export.ts';
 import { parseFullExportText } from '../../../../utils/data/fullExport.ts';
 import { toDeficitKcal } from '../../../../utils/calculations/energySign.ts';
-import type { CSSProperties, ChangeEvent, ReactNode } from 'react';
+import type { ChangeEvent, ReactNode } from 'react';
 import type { LucideIcon } from 'lucide-react';
 import type { useHealthConnect } from '../../../../hooks/useHealthConnect.ts';
 import type { FullExportResult } from '../../../../utils/data/fullExport.ts';
@@ -495,32 +491,6 @@ const ThemeSwatch = ({ swatchClass }: { swatchClass: string | null }) => (
       </>
     )}
   </span>
-);
-
-const BACKDROP_SWATCH_STYLES: Record<string, CSSProperties> = {
-  spotlight: {
-    backgroundColor: 'rgb(var(--background))',
-    backgroundImage:
-      'radial-gradient(circle, rgb(var(--foreground) / 0.28) 0.75px, transparent 0.9px), radial-gradient(120% 80% at 50% -10%, rgb(var(--primary) / 0.55), transparent 75%)',
-    backgroundSize: '5px 5px, 100% 100%',
-    backgroundRepeat: 'repeat, no-repeat',
-  },
-  gradient: {
-    backgroundColor: 'rgb(var(--background))',
-    backgroundImage:
-      'linear-gradient(to bottom right, rgb(var(--background)), rgb(var(--surface)), rgb(var(--background)))',
-  },
-  plain: {
-    backgroundColor: 'rgb(var(--background))',
-  },
-};
-
-const BackdropSwatch = ({ styleKey }: { styleKey: string }) => (
-  <span
-    aria-hidden="true"
-    style={BACKDROP_SWATCH_STYLES[styleKey]}
-    className="relative block h-6 w-9 shrink-0 overflow-hidden rounded-md border border-foreground/25 shadow-xs"
-  />
 );
 
 // Dev-only Developer page. `DEV_TOOLS_COMPILED` is a compile-time constant:
@@ -2299,7 +2269,6 @@ const AppearanceSection = ({
   userData,
   onFieldChange,
 }: SettingsSectionProps) => {
-  const backdropStyleKey = normalizeBackdropStyleKey(userData.backdropStyle);
   const fontScaleKey = normalizeFontScaleKey(userData.fontScale);
   const densityKey = normalizeUiDensityKey(userData.uiDensity);
   const motionKey = normalizeMotionPreferenceKey(userData.motionPreference);
@@ -2328,30 +2297,6 @@ const AppearanceSection = ({
                   column regardless of label width. */}
               <span className="flex flex-col items-center gap-1.5">
                 <ThemeSwatch swatchClass={swatchClass} />
-                <span className="text-sm">{label}</span>
-              </span>
-            </SegmentedButton>
-          ))}
-        </div>
-      </div>
-
-      <div>
-        <SettingLabel>Background</SettingLabel>
-        <div
-          role="group"
-          aria-label="Background"
-          className="grid grid-cols-3 gap-2"
-        >
-          {BACKDROP_STYLE_OPTIONS.map(({ key, label }) => (
-            <SegmentedButton
-              key={key}
-              active={backdropStyleKey === key}
-              activeClassName={BUTTON_ACTIVE_PRIMARY_CLASS}
-              aria-pressed={backdropStyleKey === key}
-              onClick={() => onFieldChange?.('backdropStyle', key)}
-            >
-              <span className="flex flex-col items-center gap-1.5">
-                <BackdropSwatch styleKey={key} />
                 <span className="text-sm">{label}</span>
               </span>
             </SegmentedButton>

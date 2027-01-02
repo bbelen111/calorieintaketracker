@@ -131,7 +131,7 @@ components:
 
 This is a device you read, not a page you browse. Every screen is a stack of inset panels — a background slate, a raised card, a recessed row inside it — and each panel exists to hold one reading or one action. Nothing is framed for atmosphere: the frame is the hairline, the reading is the number, and the colour is either the working blue that means "you can touch this" or one of fourteen encoder hues that names a quantity.
 
-The atmosphere is quiet, technical and exact. Darkness is the working condition — the app is used on a phone at 6am for a weigh-in and at 10pm for a ledger review — so the neutral ladder is a cool slate and text is white or a muted slate, never pure black on pure white. Density is deliberate but never cramped: a card carries its own heading, one emphasised number, and a support line, and then stops. The moments of looseness are the glass chrome (tab bar, tracker reading card, AI chat composer), which stay glass because they sit over content they must not erase. The page itself has three selectable atmospheres — **Spotlight** (the default: a zenith primary halo dissolving into a 22px micro-dot matrix), **Gradient** (the original diagonal slate wash) and **Plain** (flat theme background) — all built from the same theme tokens, never bespoke colours.
+The atmosphere is quiet, technical and exact. Darkness is the working condition — the app is used on a phone at 6am for a weigh-in and at 10pm for a ledger review — so the neutral ladder is a cool slate and text is white or a muted slate, never pure black on pure white. Density is deliberate but never cramped: a card carries its own heading, one emphasised number, and a support line, and then stops. The moments of looseness are the glass chrome (tab bar, tracker reading card, AI chat composer), which stay glass because they sit over content they must not erase. The page itself has one atmosphere, the **Spotlight**: a zenith primary halo dissolving into a 22px micro-dot matrix, built from the theme tokens, never bespoke colours.
 
 Motion is treated as instrumentation, not as delight: entrances are short (140–200ms) fade-and-rise moves; settles are compositor CSS transitions at 350ms on an exponential ease-out; state changes are a sub-1% scale press and a brightness step. Every animation has a `prefers-reduced-motion` opt-out, because an instrument that wobbles is an instrument you stop trusting.
 
@@ -179,7 +179,7 @@ The accent set is deliberately not a second brand colour. It is a semantic encod
 
 ### Neutral
 
-- **Slate Chamber** (#0F172A): the page. Every screen sits on it. The backdrop is a user preference: **Spotlight** (default — a primary zenith halo fading into a dissolving 22px dot matrix), **Gradient** (chamber → panel → chamber diagonal wash), or **Plain** (flat chamber). All three are token-driven; no theme carries its own hard-coded glow.
+- **Slate Chamber** (#0F172A): the page. Every screen sits on it. Its backdrop is the **Spotlight**, a primary zenith halo fading into a dissolving 22px dot matrix. It is token-driven; no theme carries its own hard-coded glow.
 - **Slate Panel** (#1E293B): every primary card, every modal surface, the tab bar fill (at 35% with blur), the stat chip.
 - **Slate Rail** (#334155): the recessed layer — session rows, tiles, picker buttons, inputs, range tracks. Usually applied at 50% (`bg-surface-highlight/50`) so the panel still reads through it.
 - **Slate Edge** (#334155 as `--border`): the hairline. Cards use `border-border`, inner rows `border-border/50`, dividers `/60`, decorative rules `/30` and `/40`. In practice a border is a whisper, not a frame.
@@ -403,7 +403,7 @@ Home's activity burn bar is the system's one multi-colour data mark: a `h-2` ful
 - **Do** show absence honestly: `—`, "No entries yet", "Need more data", or a dedicated empty card with the action that fills it.
 - **Do** respect the safe-area variables and the keyboard inset (`max(...)`, never a sum) on anything pinned to the bottom, and give every animation a `prefers-reduced-motion` opt-out.
 - **Do** scale type with `--font-scale` and layout with `--density`; if you add a new `text-[Npx]` size, add it to the override block in `index.css`.
-- **Do** render the page backdrop through `data-backdrop` + `.app-backdrop` (Spotlight default / Gradient / Plain) and keep it token-driven; a new theme inherits all three variants.
+- **Do** render the page backdrop through `.app-backdrop` (the Spotlight) and keep it token-driven; a new theme inherits it.
 
 ### Don't:
 

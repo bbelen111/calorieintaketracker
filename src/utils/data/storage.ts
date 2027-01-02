@@ -22,10 +22,6 @@ import {
   normalizeMotionPreferenceKey,
 } from '../../constants/appearance/motion.ts';
 import {
-  DEFAULT_BACKDROP_STYLE_KEY,
-  normalizeBackdropStyleKey,
-} from '../../constants/appearance/backdrop.ts';
-import {
   DEFAULT_HERO_ACTION_METRIC,
   DEFAULT_HERO_TILE_LEFT_METRIC,
   DEFAULT_HERO_TILE_RIGHT_METRIC,
@@ -1559,7 +1555,6 @@ export const getDefaultEnergyMapData = (): UserData => ({
   bodyFatTrackingEnabled: true,
   gender: 'male',
   theme: 'auto', // 'auto' | 'dark' | 'light' | 'amoled_dark' | 'forest' | 'dawn' | 'dusk' | 'midnight'
-  backdropStyle: DEFAULT_BACKDROP_STYLE_KEY, // 'spotlight' | 'gradient' | 'plain' (screen backdrop)
   fontScale: DEFAULT_FONT_SCALE_KEY, // 'small' | 'default' | 'large' | 'xlarge' (text only)
   uiDensity: DEFAULT_UI_DENSITY_KEY, // 'compact' | 'default' | 'comfortable' (spacing/size unit)
   onTargetToleranceKcal: DEFAULT_ON_TARGET_TOLERANCE_KCAL, // 50 | 100 | 150 | 250: Daily Ledger "on target" band
@@ -1914,13 +1909,16 @@ function mergeWithDefaults(data: StoredUserData | null | undefined): UserData {
   const {
     injectCalorieTargetStepsToTdee: _legacyInjectSteps,
     homeHeroStyle: _legacyHomeHeroStyle,
+    backdropStyle: _legacyBackdropStyle,
     ...restInput
   } = normalizedInput as typeof normalizedInput & {
     injectCalorieTargetStepsToTdee?: unknown;
     homeHeroStyle?: unknown;
+    backdropStyle?: unknown;
   };
   void _legacyInjectSteps;
   void _legacyHomeHeroStyle;
+  void _legacyBackdropStyle;
 
   return {
     ...defaults,
@@ -1931,7 +1929,6 @@ function mergeWithDefaults(data: StoredUserData | null | undefined): UserData {
     // reaching the CSS variables.
     fontScale: normalizeFontScaleKey(normalizedInput.fontScale),
     uiDensity: normalizeUiDensityKey(normalizedInput.uiDensity),
-    backdropStyle: normalizeBackdropStyleKey(normalizedInput.backdropStyle),
     onTargetToleranceKcal: normalizeOnTargetTolerance(
       normalizedInput.onTargetToleranceKcal
     ),

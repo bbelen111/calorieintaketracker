@@ -95,7 +95,6 @@ export interface UserData extends HistoryData {
   bodyFatTrackingEnabled: boolean;
 
   theme: string;
-  backdropStyle: string;
   fontScale: string;
   uiDensity: string;
   motionPreference: string;
