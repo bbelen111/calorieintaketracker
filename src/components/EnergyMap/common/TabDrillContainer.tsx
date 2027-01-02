@@ -11,7 +11,7 @@ import {
   getMotionMode,
   prefersReducedMotion,
 } from '../../../utils/visuals/motionPreference.ts';
-import type { ReactNode } from 'react';
+import type { AnimationEvent, ReactNode } from 'react';
 
 type DrillDirection = 'none' | 'forward' | 'back';
 
@@ -56,6 +56,29 @@ const EXIT_CLASSES: Record<DrillDirection, string> = {
   none: '',
   forward: 'tab-drill-exit-forward',
   back: 'tab-drill-exit-back',
+};
+
+/** The animations that fade a leaving view out (index.css). */
+const EXIT_FADES = [
+  'tabDrillExitForward',
+  'tabDrillExitBack',
+  'tabCrossfadeOut',
+];
+
+/**
+ * A view that has faded out is not drawn any more. Left in place, it kept a layer
+ * as large as the screen, and the page above it was drawn anew once it went, after
+ * everything had settled: on phones that showed holes. `content-visibility` and not
+ * `display: none` or an unmount, which cost a layout during the entrance and tell
+ * the view's resize observers; the clip is for browsers without it.
+ */
+const hideFadedView = (event: AnimationEvent<HTMLDivElement>) => {
+  const view = event.currentTarget;
+  if (event.target !== view || !EXIT_FADES.includes(event.animationName))
+    return;
+  view.style.contentVisibility = 'hidden';
+  view.style.clipPath = 'inset(100%)';
+  view.style.animation = 'none';
 };
 
 const joinClasses = (...classes: string[]) => classes.filter(Boolean).join(' ');
@@ -252,6 +275,7 @@ export const TabDrillContainer = ({
           ref={exitingRef}
           aria-hidden="true"
           data-drill-exiting="true"
+          onAnimationEnd={hideFadedView}
           className={joinClasses(
             'absolute inset-x-0 top-0 z-0',
             // Left part-way in, its cards finish arriving under the fade.

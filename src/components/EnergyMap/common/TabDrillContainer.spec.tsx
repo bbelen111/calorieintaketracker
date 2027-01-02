@@ -1,4 +1,4 @@
-import { act, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { TabDrillContainer } from './TabDrillContainer.tsx';
 import { MOTION_MODES } from '../../../constants/appearance/motion.ts';
@@ -141,6 +141,34 @@ describe('TabDrillContainer', () => {
     const text = screen.getByText('Card');
     expect(text.parentElement).toHaveAttribute('data-drill-card');
     expect(text).not.toHaveAttribute('data-drill-card');
+  });
+
+  it('stops drawing the old view once it has faded out, not when a card of it ends', () => {
+    vi.useFakeTimers();
+    const { container, rerender } = render(view('root'));
+    rerender(view('detail'));
+    drawFrame();
+    const exiting = container.querySelector<HTMLElement>(
+      '[data-drill-exiting="true"]'
+    )!;
+    // The name React listens for in jsdom, which has no `AnimationEvent`.
+    const endOn = (element: Element, animationName: string) =>
+      fireEvent(
+        element,
+        Object.assign(new Event('webkitAnimationEnd', { bubbles: true }), {
+          animationName,
+        })
+      );
+
+    endOn(screen.getByText('root view'), 'tabCrossfadeOut');
+    endOn(exiting, 'tabDrillToAbove');
+    expect(exiting.style.clipPath).toBe('');
+
+    endOn(exiting, 'tabDrillExitForward');
+    expect(exiting.style.clipPath).toBe('inset(100%)');
+    expect(screen.getByText('detail view')).toBeInTheDocument();
+    settle();
+    expect(exiting).not.toBeInTheDocument();
   });
 
   it('leaves the cards their own rise when the page stays where it is', () => {

@@ -944,6 +944,13 @@
     }
   }
 
+  /* The cards keep their layers until the switch is over (`settled`). Without this
+     Chrome draws them all again as their fade ends, and once more as they stop
+     while the header still moves; phones then show holes for a frame. */
+  :is(.tab-drill-forward, .tab-drill-back) > * > [data-drill-card] {
+    will-change: transform, opacity;
+  }
+
   .tab-drill-forward > * > [data-drill-card] {
     animation: tabDrillCardForward 350ms cubic-bezier(0.22, 1, 0.36, 1)
       backwards;
