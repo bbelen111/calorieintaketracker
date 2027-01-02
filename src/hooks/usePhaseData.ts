@@ -5,10 +5,13 @@ import { useEnergyMapStore } from '../store/useEnergyMapStore.ts';
 import { getTodayDateKey } from '../utils/data/dateKeys.ts';
 import { averageTdee } from '../utils/phases/phaseProgress.ts';
 import type { PhaseData } from '../utils/phases/phaseProgress.ts';
+import type { BodyFatEntry } from '../types/measurements.ts';
 import type { DateKey } from '../types/primitives.ts';
 
 // A day of light movement over BMR, until the first day is recorded.
 const TDEE_FALLBACK_FACTOR = 1.4;
+
+const NO_BODY_FAT: readonly BodyFatEntry[] = [];
 
 export interface PhaseContext {
   data: PhaseData;
@@ -45,3 +48,9 @@ export const usePhaseData = (): PhaseContext => {
     [weightEntries, dailySnapshots, tolerance, bmr, today]
   );
 };
+
+/** Body fat readings for a phase review: none while tracking is off. */
+export const usePhaseBodyFat = (): readonly BodyFatEntry[] =>
+  useEnergyMapStore((state) =>
+    state.userData.bodyFatTrackingEnabled ? state.bodyFatEntries : NO_BODY_FAT
+  );

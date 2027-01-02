@@ -1552,7 +1552,7 @@ export const getDefaultEnergyMapData = (): UserData => ({
   stepGoal: 10000, // Daily step goal
   stepPace: DEFAULT_STEP_PACE, // 'casual' | 'normal' | 'brisk' (net walking burn & auto step length)
   customStepLengthCm: null, // cm (40-120) or null = auto from height/gender/pace
-  bodyFatTrackingEnabled: true,
+  bodyFatTrackingEnabled: false, // Off until turned on in Settings, past an accuracy warning
   gender: 'male',
   theme: 'auto', // 'auto' | 'dark' | 'light' | 'amoled_dark' | 'forest' | 'dawn' | 'dusk' | 'midnight'
   fontScale: DEFAULT_FONT_SCALE_KEY, // 'small' | 'default' | 'large' | 'xlarge' (text only)
@@ -1571,6 +1571,7 @@ export const getDefaultEnergyMapData = (): UserData => ({
   screenLoopEnabled: true, // Swiping past the first / last screen wraps around
   homePhasePromptEnabled: true, // "Start a phase" footer on the Home goal card
   confirmCalorieTargetSwitch: true, // Confirm dialog before switching target in Calorie Map
+  confirmBodyFatTracking: true, // Accuracy warning before body fat tracking is turned on
   dismissedGoalNudge: null, // hidden goal-state nudge kind ('staleWeighIn' | 'longCut' | 'gainingFast')
   selectedGoal: 'maintenance',
   goalChangedAt: Date.now(),
@@ -1952,6 +1953,7 @@ function mergeWithDefaults(data: StoredUserData | null | undefined): UserData {
     homePhasePromptEnabled: normalizedInput.homePhasePromptEnabled !== false,
     confirmCalorieTargetSwitch:
       normalizedInput.confirmCalorieTargetSwitch !== false,
+    confirmBodyFatTracking: normalizedInput.confirmBodyFatTracking !== false,
     dismissedGoalNudge: normalizeDismissedGoalNudge(
       normalizedInput.dismissedGoalNudge
     ),

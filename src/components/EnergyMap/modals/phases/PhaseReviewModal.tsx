@@ -1,6 +1,9 @@
 import { useMemo, useState } from 'react';
 import { useAnimatedModal } from '../../../../hooks/useAnimatedModal.ts';
-import { usePhaseData } from '../../../../hooks/usePhaseData.ts';
+import {
+  usePhaseBodyFat,
+  usePhaseData,
+} from '../../../../hooks/usePhaseData.ts';
 import { useUnits } from '../../../../hooks/useUnits.ts';
 import { useEnergyMapStore } from '../../../../store/useEnergyMapStore.ts';
 import {
@@ -55,7 +58,7 @@ export const PhaseReviewModal = ({
 }: PhaseReviewModalProps) => {
   const units = useUnits();
   const { data, today, tdee, bmr } = usePhaseData();
-  const bodyFatEntries = useEnergyMapStore((state) => state.bodyFatEntries);
+  const bodyFatEntries = usePhaseBodyFat();
   const phases = useEnergyMapStore((state) => state.phasePlans);
   const { endPhase, startPhase, removePhase } = useEnergyMapStore.getState();
   // Ending the phase changes it while the sheet is still closing.

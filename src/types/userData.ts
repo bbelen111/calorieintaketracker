@@ -113,6 +113,7 @@ export interface UserData extends HistoryData {
   screenLoopEnabled: boolean;
   homePhasePromptEnabled: boolean;
   confirmCalorieTargetSwitch: boolean;
+  confirmBodyFatTracking: boolean;
   dismissedGoalNudge: string | null;
   hasSeenSwipeHint: boolean;
   hasSeenMacroHint: boolean;

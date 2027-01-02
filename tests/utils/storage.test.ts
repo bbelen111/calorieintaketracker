@@ -186,6 +186,27 @@ test('loadEnergyMapData defaults confirmCalorieTargetSwitch to true and preserve
   });
 });
 
+test('body fat tracking starts off with its warning on, and saved choices are kept', async () => {
+  await withWindowStorage(async () => {
+    await clearDexieHistory();
+
+    const defaults = getDefaultEnergyMapData();
+    assert.equal(defaults.bodyFatTrackingEnabled, false);
+    assert.equal(defaults.confirmBodyFatTracking, true);
+
+    await Preferences.set({
+      key: PROFILE_KEY,
+      value: JSON.stringify({
+        bodyFatTrackingEnabled: true,
+        confirmBodyFatTracking: false,
+      }),
+    });
+    const loaded = await loadEnergyMapData();
+    assert.equal(loaded.bodyFatTrackingEnabled, true);
+    assert.equal(loaded.confirmBodyFatTracking, false);
+  });
+});
+
 test('loadEnergyMapData returns defaults when storage is empty', async () => {
   await withWindowStorage(async () => {
     await Preferences.remove({ key: PROFILE_KEY });

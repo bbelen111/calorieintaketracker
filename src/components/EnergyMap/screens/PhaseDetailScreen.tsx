@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import { AnimatePresence } from 'framer-motion';
 import { ChevronRight, Info, Pencil, Trash2 } from 'lucide-react';
 import { useReducedMotionPreference } from '../../../hooks/useMotionMode.ts';
-import { usePhaseData } from '../../../hooks/usePhaseData.ts';
+import { usePhaseBodyFat, usePhaseData } from '../../../hooks/usePhaseData.ts';
 import { useUnits } from '../../../hooks/useUnits.ts';
 import { useEnergyMapStore } from '../../../store/useEnergyMapStore.ts';
 import { MAINTAIN_RANGE_SHARE } from '../../../constants/phases/phasePaces.ts';
@@ -117,7 +117,7 @@ export const PhaseDetailScreen = ({
   const units = useUnits();
   const { data, today, tdee, bmr } = usePhaseData();
   const nutritionData = useEnergyMapStore((state) => state.nutritionData);
-  const bodyFatEntries = useEnergyMapStore((state) => state.bodyFatEntries);
+  const bodyFatEntries = usePhaseBodyFat();
   const profileWeight = useEnergyMapStore((state) => state.userData.weight);
   const changePhase = useEnergyMapStore((state) => state.changePhase);
   const hasOtherRunning = useEnergyMapStore((state) =>
