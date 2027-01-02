@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { act, render, screen, within } from '@testing-library/react';
+import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -788,6 +788,104 @@ describe('SettingsModal segmented navigation', () => {
     expect(
       screen.getByRole('switch', { name: 'Confirm calorie target switch' })
     ).toHaveAttribute('aria-checked', 'false');
+  });
+
+  describe('body fat accuracy warning', () => {
+    const openProfile = async (overrides: Loose<UserData>) => {
+      const user = userEvent.setup();
+      const onFieldChange = vi.fn();
+      render(
+        <SettingsHarness
+          onFieldChange={onFieldChange}
+          userData={createUserData(overrides)}
+        />
+      );
+      await user.click(
+        screen.getByRole('button', { name: 'Open Profile & Health' })
+      );
+      await user.click(
+        screen.getByRole('switch', { name: 'Toggle body fat tracking' })
+      );
+      return { user, onFieldChange };
+    };
+    const title = 'Body fat readings are rough';
+
+    it('warns before turning tracking on', async () => {
+      const { user, onFieldChange } = await openProfile({
+        bodyFatTrackingEnabled: false,
+      });
+      expect(screen.getByText(title)).toBeInTheDocument();
+      expect(onFieldChange).not.toHaveBeenCalled();
+
+      await user.click(screen.getByRole('button', { name: 'Turn on' }));
+      expect(onFieldChange.mock.calls).toEqual([
+        ['bodyFatTrackingEnabled', true],
+      ]);
+      await waitFor(() =>
+        expect(screen.queryByText(title)).not.toBeInTheDocument()
+      );
+    });
+
+    it('silences itself only when turned on with the box ticked', async () => {
+      const { user, onFieldChange } = await openProfile({
+        bodyFatTrackingEnabled: false,
+      });
+      await user.click(screen.getByRole('checkbox'));
+      await user.click(screen.getByRole('button', { name: 'Cancel' }));
+      expect(onFieldChange).not.toHaveBeenCalled();
+      await waitFor(() =>
+        expect(screen.queryByText(title)).not.toBeInTheDocument()
+      );
+
+      await user.click(
+        screen.getByRole('switch', { name: 'Toggle body fat tracking' })
+      );
+      expect(screen.getByRole('checkbox')).not.toBeChecked();
+      await user.click(screen.getByRole('checkbox'));
+      await user.click(screen.getByRole('button', { name: 'Turn on' }));
+      expect(onFieldChange.mock.calls).toEqual([
+        ['confirmBodyFatTracking', false],
+        ['bodyFatTrackingEnabled', true],
+      ]);
+    });
+
+    it.each([
+      [false, { bodyFatTrackingEnabled: true }],
+      [true, { bodyFatTrackingEnabled: false, confirmBodyFatTracking: false }],
+    ])(
+      'sets tracking to %s at once when no warning is due',
+      async (next, overrides) => {
+        const { onFieldChange } = await openProfile(overrides);
+        expect(screen.queryByText(title)).not.toBeInTheDocument();
+        expect(onFieldChange).toHaveBeenCalledWith(
+          'bodyFatTrackingEnabled',
+          next
+        );
+      }
+    );
+
+    it('can be brought back from Home & Tips', async () => {
+      const user = userEvent.setup();
+      const onFieldChange = vi.fn();
+      render(
+        <SettingsHarness
+          onFieldChange={onFieldChange}
+          userData={createUserData({ confirmBodyFatTracking: false })}
+        />
+      );
+      await user.click(
+        screen.getByRole('button', { name: 'Open Home & Tips' })
+      );
+      const toggle = screen.getByRole('switch', {
+        name: 'Body fat accuracy warning',
+      });
+      expect(toggle).toHaveAttribute('aria-checked', 'false');
+      await user.click(toggle);
+      expect(onFieldChange).toHaveBeenCalledWith(
+        'confirmBodyFatTracking',
+        true
+      );
+    });
   });
 
   it('reorders Home screen cards via keyboard and resets to default order from Home & Tips', async () => {

@@ -144,7 +144,8 @@ Migration behavior is now intentionally minimal:
   stepGoal: 10000,
   stepPace: 'normal',               // 'casual' | 'normal' | 'brisk' (net walking cost + auto step length)
   customStepLengthCm: null,         // cm (40-120) or null = auto from height/gender/pace
-  bodyFatTrackingEnabled: true,
+  bodyFatTrackingEnabled: false,    // Off until turned on in Settings
+  confirmBodyFatTracking: true,     // Accuracy warning before it is turned on
   smartTefEnabled: false,          // Explicit macro-based TEF replaces implicit 10% in NEAT
   smartTefFoodTefBurnEnabled: true,
   smartTefQuickEstimatesTargetMode: true,

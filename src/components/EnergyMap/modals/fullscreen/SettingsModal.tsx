@@ -90,6 +90,8 @@ import {
 } from '../../../../constants/activity/stepBurn.ts';
 import { getStepCaloriesDetails } from '../../../../utils/calculations/steps.ts';
 import { ModalShell } from '../../common/ModalShell.tsx';
+import { BodyFatWarningModal } from '../common/BodyFatWarningModal.tsx';
+import { useAnimatedModal } from '../../../../hooks/useAnimatedModal.ts';
 import { FullscreenBackButton } from '../../common/FullscreenHeaderButtons.tsx';
 import { formatDateLabel } from '../../../../utils/measurements/weight.ts';
 import { formatBodyFat } from '../../../../utils/measurements/bodyFat.ts';
@@ -1562,6 +1564,54 @@ const SettingToggleCard = ({
   </div>
 );
 
+/** Turning tracking on warns first, unless the warning was silenced. */
+const BodyFatTrackingSwitch = ({
+  enabled,
+  warnFirst,
+  onFieldChange,
+}: {
+  enabled: boolean;
+  warnFirst: boolean;
+  onFieldChange?: SettingsFieldChange;
+}) => {
+  const warning = useAnimatedModal();
+
+  const handleToggle = () => {
+    if (!enabled && warnFirst) {
+      warning.open();
+      return;
+    }
+    onFieldChange?.('bodyFatTrackingEnabled', !enabled);
+  };
+
+  const handleConfirm = (dontShowAgain: boolean) => {
+    if (dontShowAgain) {
+      onFieldChange?.('confirmBodyFatTracking', false);
+    }
+    onFieldChange?.('bodyFatTrackingEnabled', true);
+    warning.requestClose();
+  };
+
+  return (
+    <>
+      <BinarySwitch
+        checked={enabled}
+        ariaLabel="Toggle body fat tracking"
+        onClick={handleToggle}
+      />
+      {/* Mounted per opening, so the checkbox always starts clear. */}
+      {(warning.isOpen || warning.isClosing) && (
+        <BodyFatWarningModal
+          isOpen={warning.isOpen}
+          isClosing={warning.isClosing}
+          onConfirm={handleConfirm}
+          onCancel={warning.requestClose}
+        />
+      )}
+    </>
+  );
+};
+
 const ProfileSection = ({
   userData,
   bmr,
@@ -1631,12 +1681,10 @@ const ProfileSection = ({
     <div>
       <div className="flex items-center justify-between mb-2">
         <label className="text-foreground/80 text-sm">Body Fat (%)</label>
-        <BinarySwitch
-          checked={bodyFatTrackingEnabled}
-          ariaLabel="Toggle body fat tracking"
-          onClick={() =>
-            onFieldChange?.('bodyFatTrackingEnabled', !bodyFatTrackingEnabled)
-          }
+        <BodyFatTrackingSwitch
+          enabled={bodyFatTrackingEnabled}
+          warnFirst={userData.confirmBodyFatTracking !== false}
+          onFieldChange={onFieldChange}
         />
       </div>
       <button

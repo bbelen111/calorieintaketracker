@@ -17,7 +17,7 @@
   - `phases/` — the phase sheets on a shared `PhaseSheet` (see `docs/agents/phases.md`)
   - `layers/` — orchestrator modal-layer wrappers (`InfoModalsLayer`, `PhaseModalsLayer`)
   - `lists/` — CardioFavouritesModal, CardioTypeListModal, **TrainingFavouritesModal**, **TrainingTypeListModal**, **ImportPickerModal** (child of `ImportHubModal`: picks a file's column or list)
-  - `common/` — **CalorieTargetConfirmModal** (child of `CalorieMapModal`), ConfirmActionModal, CalendarModal (one calendar for the `calendar{Tracker,Ledger,Activity,Measurement}Mode` adapters; Ledger and Activity share `CalendarDayCell`, `CalendarDayPanel`, `CalendarMonthPanel`, `CalendarListRow`), DaySheet (the frame of `DayLedgerModal` and `ActivityDayModal`)
+  - `common/` — **CalorieTargetConfirmModal** (child of `CalorieMapModal`), BodyFatWarningModal (child of `SettingsModal`; both use `common/DontShowAgainCheckbox`), ConfirmActionModal, CalendarModal (one calendar for the `calendar{Tracker,Ledger,Activity,Measurement}Mode` adapters; Ledger and Activity share `CalendarDayCell`, `CalendarDayPanel`, `CalendarMonthPanel`, `CalendarListRow`), DaySheet (the frame of `DayLedgerModal` and `ActivityDayModal`)
   - `forms/RecipeIngredientsSection.tsx` is a **section component, not a modal** (the Recipe half of `AddCustomFoodModal`); it owns one `NumericValuePickerModal`
 
 ### Modal Performance Loading Strategy

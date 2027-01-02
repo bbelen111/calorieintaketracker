@@ -655,6 +655,34 @@ describe('ending a phase', () => {
     expect(next.revisions[0].span).toBe(27);
   });
 
+  it.each([true, false])(
+    'shows body fat in the review only while it is tracked (%s)',
+    async (bodyFatTrackingEnabled) => {
+      seed([
+        makePhase(
+          { finishBy: 'weight' },
+          { finish: { by: 'weight', targetWeight: 79.2 } }
+        ),
+      ]);
+      act(() => {
+        useEnergyMapStore.setState((state) => ({
+          bodyFatEntries: [
+            { date: START, bodyFat: 22 },
+            { date: key('2026-12-20'), bodyFat: 20.5 },
+          ],
+          userData: { ...state.userData, bodyFatTrackingEnabled },
+        }));
+      });
+      render(<Harness />);
+      click(/^Cut · Nov 2026/);
+      click('Review phase');
+      const dialog = await findDialog('Phase complete');
+      expect(
+        within(dialog).queryAllByText(/Body fat went from 22\.0% to 20\.5%/)
+      ).toHaveLength(bodyFatTrackingEnabled ? 1 : 0);
+    }
+  );
+
   it('discards a phase ended on its first day', async () => {
     seed([makePhase({ startDate: TODAY }, { from: TODAY })], {
       days: 0,
