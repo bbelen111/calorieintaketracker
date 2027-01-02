@@ -1754,7 +1754,10 @@ describe('EnergyMapCalculator (orchestrator integration)', () => {
     ).not.toBeInTheDocument();
 
     // Open Step Tracker fullscreen modal from StepsHubScreen
-    await user.click(screen.getByRole('button', { name: 'Open Step Tracker' }));
+    // The hub's content mounts a frame after its title.
+    await user.click(
+      await screen.findByRole('button', { name: 'Open Step Tracker' })
+    );
     expect(
       await screen.findByRole('heading', { name: 'Step Tracker' })
     ).toBeInTheDocument();
