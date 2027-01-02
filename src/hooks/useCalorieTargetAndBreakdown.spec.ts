@@ -709,6 +709,19 @@ describe('useCalorieTargetAndBreakdown', () => {
     });
     expect(connecting.result.current.controller.healthSyncConnected).toBeNull();
 
+    // At launch the store has not answered yet: unknown, not "not synced".
+    const checking = renderController({
+      healthConnect: {
+        status: HealthConnectStatus.UNAVAILABLE,
+        isChecking: true,
+        steps: null,
+        distanceMeters: null,
+        flightsClimbed: null,
+        lastSynced: null,
+      },
+    });
+    expect(checking.result.current.controller.healthSyncConnected).toBeNull();
+
     const connected = renderController({
       healthConnect: {
         status: HealthConnectStatus.CONNECTED,

@@ -8,13 +8,14 @@ Native step data sync via `@capgo/capacitor-health` on **both** native platforms
 
 **Status lifecycle:** `'unavailable'` → `'not_installed'` → `'disconnected'` → `'connecting'` → `'connected'` | `'error'`
 
-Returns `{ status, steps, distanceMeters, flightsClimbed, hasDistanceAccess, hasFlightsAccess, lastSynced, isLoading, error, connect, refresh, disconnect, openSettings, writeTestData }`.
+Returns `{ status, steps, distanceMeters, flightsClimbed, hasDistanceAccess, hasFlightsAccess, lastSynced, isLoading, isChecking, error, connect, refresh, disconnect, openSettings, writeTestData }`.
 
 - Status vocabulary and the brand name are canonical in `src/constants/health/healthSources.ts` (`HealthConnectStatus`, `getHealthSourceName()` → `'Apple Health'` on iOS, `'Health Connect'` elsewhere). Both the hook and `LiveStepsCard` (rendered by `ActivityScreen`) read them from there — the screen used to keep an inline copy that could drift. Do not re-declare either.
 - `openSettings()` — Opens Health Connect settings on Android; on iOS it is an explicit no-op with an info log (the plugin documents the method as Android-only and Capacitor exposes no API for launching the Health app).
 - `writeTestData()` — Android-only debug helper (writes 1000 test steps). iOS is read-only, so it returns `false` without touching the plugin.
 - Step aggregation uses max-per-source strategy to prevent double counting from multiple health apps (on iOS this covers iPhone + Apple Watch).
-- Auto-refreshes on app foreground via `App.addListener('appStateChange')` on both platforms.
+- Auto-refreshes on app foreground via `App.addListener('appStateChange')` on both platforms. Without a connection the same event runs the launch check again (`detectConnection`, never a prompt), so a check that failed once or access allowed in the system settings does not leave the app on "Not synced" until a restart. A `connect()` or `disconnect()` made meanwhile wins, and `disconnect()` stops the re-check.
+- **`isChecking`** is true from launch until the first check has answered. `status` is still its starting `'unavailable'` then, so `healthSyncConnected` stays `null` (unknown): reading it as `false` shows "Not synced" and prices today on planned steps although sync is on.
 - Read windows are built through `buildHealthConnectStepReadWindow()` in `src/utils/healthConnectWindow.ts`; keep that helper the single source of truth for explicit `startDate`/`endDate` normalization and strict `end > start` validation.
 - `fetchSteps()` must use the **today-scoped window** (`buildHealthConnectStepReadWindow()`, local midnight → now) as the primary read path. The plugin's native default range is a rolling 24 hours and would include previous-day steps in today's live count, so it must only be used as a degraded fallback when the explicit today window fails. If all reads fail, return `null` and degrade gracefully rather than throwing a connection error into the live card flow.
 - Step aggregation is centralized in `aggregateQuantityBySourceDetailed()` in `src/utils/healthConnectWindow.ts`; use it for all read paths (today-scoped, native default, and rolling fallback) to keep max-per-source dedup consistent.

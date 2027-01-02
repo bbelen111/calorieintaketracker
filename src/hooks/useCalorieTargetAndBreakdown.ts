@@ -94,10 +94,13 @@ interface CalorieTargetAndBreakdownOptions extends Pick<
   trackerSelectedDate: DateKey;
   selectedDay: DayType;
   selectedGoal: GoalKey;
-  healthConnect: Pick<
-    ReturnType<typeof useHealthConnect>,
-    'status' | 'steps' | 'distanceMeters' | 'flightsClimbed' | 'lastSynced'
-  > | null;
+  healthConnect:
+    | (Pick<
+        ReturnType<typeof useHealthConnect>,
+        'status' | 'steps' | 'distanceMeters' | 'flightsClimbed' | 'lastSynced'
+      > &
+        Partial<Pick<ReturnType<typeof useHealthConnect>, 'isChecking'>>)
+    | null;
   calorieBreakdownModal: ModalControl;
   goalModal: Pick<ModalControl, 'isOpen' | 'isClosing' | 'requestClose'>;
   openGoalModal: (initialGoalKey?: unknown) => void;
@@ -128,12 +131,21 @@ export const useCalorieTargetAndBreakdown = ({
   setTempSelectedGoal,
 }: CalorieTargetAndBreakdownOptions) => {
   const healthStatus = healthConnect?.status;
+  const isHealthChecking = healthConnect?.isChecking ?? false;
   const healthSyncConnected = useMemo((): boolean | null => {
-    if (!healthStatus || healthStatus === HealthConnectStatus.CONNECTING) {
+    if (healthStatus === HealthConnectStatus.CONNECTED) {
+      return true;
+    }
+    // Not answered yet is unknown, never "not synced".
+    if (
+      !healthStatus ||
+      isHealthChecking ||
+      healthStatus === HealthConnectStatus.CONNECTING
+    ) {
       return null;
     }
-    return healthStatus === HealthConnectStatus.CONNECTED;
-  }, [healthStatus]);
+    return false;
+  }, [healthStatus, isHealthChecking]);
   const healthSteps = healthConnect?.steps;
   const healthDistanceMeters = healthConnect?.distanceMeters;
   const healthFlightsClimbed = healthConnect?.flightsClimbed;

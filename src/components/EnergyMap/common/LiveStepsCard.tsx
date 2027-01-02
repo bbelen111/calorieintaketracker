@@ -158,7 +158,7 @@ export const LiveStepsCard = ({
   const healthSourceName = getHealthSourceName();
   const plannedStepsNote =
     plannedSteps > 0
-      ? `Using ${plannedSteps.toLocaleString()} planned steps until you sync`
+      ? `Not synced · est. at ${plannedSteps.toLocaleString()} steps`
       : null;
 
   // On ActivityScreen, fall back to a recorded-steps hero when no

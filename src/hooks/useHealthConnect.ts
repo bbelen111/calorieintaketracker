@@ -1,7 +1,7 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { App } from '@capacitor/app';
 import { Health } from '@capgo/capacitor-health';
-import { isAndroid, isIOS } from '../utils/platform.ts';
+import { isAndroid } from '../utils/platform.ts';
 import {
   HealthConnectStatus,
   getHealthSourceName,
@@ -16,7 +16,10 @@ import {
   normalizeFlightsClimbed,
   normalizeSyncedDistanceMeters,
 } from '../constants/activity/stepBurn.ts';
-import { resolveHealthAvailability } from '../services/healthBridge.ts';
+import {
+  isHealthPlatform,
+  resolveHealthAvailability,
+} from '../services/healthBridge.ts';
 import { getErrorMessage } from '../utils/formatting/errorMessage.ts';
 import type { PluginListenerHandle } from '@capacitor/core';
 import type {
@@ -97,34 +100,20 @@ export const useHealthConnect = () => {
     flightsClimbed: false,
   });
   const [lastSynced, setLastSynced] = useState<Date | null>(null);
-  const [isLoading, setIsLoading] = useState(false);
+  const [isLoading, setIsLoading] = useState(isHealthPlatform);
+  // True until the first check has answered: `status` is only the starting
+  // value until then, and must not be read as "not synced".
+  const [isChecking, setIsChecking] = useState(isHealthPlatform);
   const [error, setError] = useState<string | null>(null);
 
   const isInitializedRef = useRef(false);
+  const isDetectingRef = useRef(false);
+  const isTurnedOffRef = useRef(false);
+  const attemptRef = useRef(0);
   const authorizedMetricsRef = useRef({
     distance: false,
     flightsClimbed: false,
   });
-
-  /**
-   * Check if a usable health store exists on this device.
-   *
-   * Android → Health Connect (a separate Play Store app on older devices).
-   * iOS     → HealthKit, which is present on iPhone but NOT on iPad.
-   */
-  const checkAvailability = useCallback(async () => {
-    // Android: a missing provider app is NOT_INSTALLED (installable).
-    // iOS: no HealthKit on this device (iPad, or restricted by a
-    // device-management profile) is UNAVAILABLE — nothing to install, so the
-    // step card stays hidden. Shared with the heart-rate sync.
-    const { available, status: unavailableStatus } =
-      await resolveHealthAvailability('[HealthConnect]');
-    if (!available) {
-      setStatus(unavailableStatus);
-      return false;
-    }
-    return true;
-  }, []);
 
   /**
    * Check if steps access has already been granted.
@@ -325,25 +314,40 @@ export const useHealthConnect = () => {
   );
 
   /**
-   * Initialize the hook - check availability and authorization
+   * Find out whether step sync is on, and read today's steps if it is. Runs at
+   * launch and again whenever the app returns without a connection, so a check
+   * that failed once, or access allowed in the system settings, is picked up.
+   * It never prompts.
    */
-  const initialize = useCallback(async () => {
-    if (isInitializedRef.current) {
+  const detectConnection = useCallback(async () => {
+    if (isDetectingRef.current) {
       return;
     }
 
-    isInitializedRef.current = true;
-    setIsLoading(true);
-    setError(null);
+    isDetectingRef.current = true;
+    const attempt = ++attemptRef.current;
+    // A connect or disconnect made meanwhile has the last word.
+    const isStale = () => attempt !== attemptRef.current;
 
     try {
-      const isAvailable = await checkAvailability();
-      if (!isAvailable) {
-        setIsLoading(false);
+      // Android: a missing provider app is NOT_INSTALLED (installable).
+      // iOS: no HealthKit on this device (iPad, or restricted by a
+      // device-management profile) is UNAVAILABLE: nothing to install. Shared
+      // with the heart-rate sync.
+      const { available, status: unavailableStatus } =
+        await resolveHealthAvailability('[HealthConnect]');
+      if (isStale()) {
+        return;
+      }
+      if (!available) {
+        setStatus(unavailableStatus);
         return;
       }
 
       const authFlags = await checkAuthorization();
+      if (isStale()) {
+        return;
+      }
       const nextOptional = {
         distance: authFlags.distance,
         flightsClimbed: authFlags.flightsClimbed,
@@ -351,31 +355,48 @@ export const useHealthConnect = () => {
       authorizedMetricsRef.current = nextOptional;
       setAuthorizedMetrics(nextOptional);
 
-      if (authFlags.steps) {
-        setStatus(HealthConnectStatus.CONNECTED);
-        const metrics = await fetchStepMetrics(authFlags);
-        if (metrics !== null) {
-          setSteps(metrics.steps);
-          setDistanceMeters(metrics.distanceMeters);
-          setFlightsClimbed(metrics.flightsClimbed);
-          setLastSynced(new Date());
-        }
-      } else {
-        setStatus(HealthConnectStatus.DISCONNECTED);
+      if (!authFlags.steps) {
+        // Keep a failed connect, so its message stays readable.
+        setStatus((current) =>
+          current === HealthConnectStatus.ERROR
+            ? current
+            : HealthConnectStatus.DISCONNECTED
+        );
+        return;
+      }
+
+      setStatus(HealthConnectStatus.CONNECTED);
+      setIsChecking(false);
+      setIsLoading(true);
+      setError(null);
+      const metrics = await fetchStepMetrics(authFlags);
+      if (metrics !== null && !isStale()) {
+        setSteps(metrics.steps);
+        setDistanceMeters(metrics.distanceMeters);
+        setFlightsClimbed(metrics.flightsClimbed);
+        setLastSynced(new Date());
       }
     } catch (err) {
       console.error('[HealthConnect] Initialization failed:', err);
-      setError(getErrorMessage(err, 'Failed to initialize Health Connect'));
-      setStatus(HealthConnectStatus.ERROR);
+      if (!isStale()) {
+        setError(getErrorMessage(err, 'Failed to initialize Health Connect'));
+        setStatus(HealthConnectStatus.ERROR);
+      }
     } finally {
-      setIsLoading(false);
+      isDetectingRef.current = false;
+      setIsChecking(false);
+      if (!isStale()) {
+        setIsLoading(false);
+      }
     }
-  }, [checkAvailability, checkAuthorization, fetchStepMetrics]);
+  }, [checkAuthorization, fetchStepMetrics]);
 
   /**
    * Request authorization and connect to the platform health store
    */
   const connect = useCallback(async () => {
+    attemptRef.current += 1;
+    isTurnedOffRef.current = false;
     setIsLoading(true);
     setStatus(HealthConnectStatus.CONNECTING);
     setError(null);
@@ -451,6 +472,9 @@ export const useHealthConnect = () => {
    * Disconnect (clear local state, user must revoke in Health Connect app)
    */
   const disconnect = useCallback(() => {
+    attemptRef.current += 1;
+    isTurnedOffRef.current = true;
+    setIsLoading(false);
     setSteps(null);
     setDistanceMeters(null);
     setFlightsClimbed(null);
@@ -535,14 +559,19 @@ export const useHealthConnect = () => {
 
   // Initialize on mount
   useEffect(() => {
-    initialize();
-  }, [initialize]);
+    if (isInitializedRef.current) {
+      return;
+    }
+    isInitializedRef.current = true;
+    detectConnection();
+  }, [detectConnection]);
 
-  // Refresh when the app comes to the foreground. Both platforms emit
-  // `appStateChange` from `@capacitor/app`, so gate on health-store support
-  // rather than on "native" (which would also cover a platform with no store).
+  // Refresh, or look for a connection again, when the app comes to the
+  // foreground. Both platforms emit `appStateChange` from `@capacitor/app`, so
+  // gate on health-store support rather than on "native" (which would also
+  // cover a platform with no store).
   useEffect(() => {
-    if (!isAndroid() && !isIOS()) {
+    if (!isHealthPlatform()) {
       return;
     }
 
@@ -552,8 +581,16 @@ export const useHealthConnect = () => {
       appStateListener = await App.addListener(
         'appStateChange',
         ({ isActive }) => {
-          if (isActive && status === HealthConnectStatus.CONNECTED) {
+          if (!isActive) {
+            return;
+          }
+          if (status === HealthConnectStatus.CONNECTED) {
             refresh();
+          } else if (
+            status !== HealthConnectStatus.CONNECTING &&
+            !isTurnedOffRef.current
+          ) {
+            detectConnection();
           }
         }
       );
@@ -566,7 +603,7 @@ export const useHealthConnect = () => {
         appStateListener.remove();
       }
     };
-  }, [status, refresh]);
+  }, [status, refresh, detectConnection]);
 
   return {
     status,
@@ -577,6 +614,7 @@ export const useHealthConnect = () => {
     hasFlightsAccess: authorizedMetrics.flightsClimbed,
     lastSynced,
     isLoading,
+    isChecking,
     error,
     connect,
     refresh,

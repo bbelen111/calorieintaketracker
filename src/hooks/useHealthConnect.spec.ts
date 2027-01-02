@@ -110,6 +110,23 @@ describe('useHealthConnect', () => {
   });
 
   describe('initial authorization', () => {
+    it('is checking until the health store has answered', async () => {
+      const { result } = renderHealth();
+      expect(result.current.isChecking).toBe(true);
+
+      await waitFor(() =>
+        expect(result.current.status).toBe(HealthConnectStatus.CONNECTED)
+      );
+      expect(result.current.isChecking).toBe(false);
+    });
+
+    it('has nothing to check on web', () => {
+      CapacitorMock.isNativePlatform.mockReturnValue(false);
+      CapacitorMock.getPlatform.mockReturnValue('web');
+
+      expect(renderHealth().result.current.isChecking).toBe(false);
+    });
+
     it('connects and loads steps when already authorized', async () => {
       HealthMock.readSamples.mockResolvedValue({
         samples: [{ sourceId: 'com.samsung.health', value: 4213 }],
@@ -529,6 +546,90 @@ describe('useHealthConnect', () => {
       });
 
       expect(HealthMock.readSamples).toHaveBeenCalledTimes(before);
+    });
+
+    it('finds the sync again on return when the launch check failed', async () => {
+      HealthMock.isAvailable.mockRejectedValueOnce(new Error('bridge down'));
+      HealthMock.readSamples.mockResolvedValue({ samples: [{ value: 2500 }] });
+
+      const { result } = renderHealth();
+      await waitFor(() => expect(result.current.isChecking).toBe(false));
+      expect(result.current.status).toBe(HealthConnectStatus.UNAVAILABLE);
+
+      await act(async () => {
+        lastAppStateHandler()!({ isActive: true });
+      });
+
+      await waitFor(() => expect(result.current.steps).toBe(2500));
+      expect(result.current.status).toBe(HealthConnectStatus.CONNECTED);
+    });
+
+    it('connects on return when access was allowed in the system settings', async () => {
+      HealthMock.checkAuthorization.mockResolvedValueOnce({
+        readAuthorized: [],
+        writeAuthorized: [],
+      });
+
+      const { result } = renderHealth();
+      await waitFor(() =>
+        expect(result.current.status).toBe(HealthConnectStatus.DISCONNECTED)
+      );
+
+      await act(async () => {
+        lastAppStateHandler()!({ isActive: true });
+      });
+
+      await waitFor(() =>
+        expect(result.current.status).toBe(HealthConnectStatus.CONNECTED)
+      );
+      expect(HealthMock.requestAuthorization).not.toHaveBeenCalled();
+    });
+
+    it('keeps a failed connect and its message when the return check finds no access', async () => {
+      HealthMock.checkAuthorization.mockResolvedValue({
+        readAuthorized: [],
+        writeAuthorized: [],
+      });
+      HealthMock.requestAuthorization.mockRejectedValue(new Error('boom'));
+
+      const { result } = renderHealth();
+      await waitFor(() => expect(result.current.isChecking).toBe(false));
+      await act(async () => {
+        await result.current.connect();
+      });
+      await act(async () => {
+        lastAppStateHandler()!({ isActive: true });
+      });
+
+      expect(result.current.status).toBe(HealthConnectStatus.ERROR);
+      expect(result.current.error).toBe('boom');
+    });
+
+    it('does not let a slow return check undo a connect', async () => {
+      HealthMock.checkAuthorization.mockResolvedValueOnce({
+        readAuthorized: [],
+        writeAuthorized: [],
+      });
+      const { result } = renderHealth();
+      await waitFor(() => expect(result.current.isChecking).toBe(false));
+
+      let answer: (value: { readAuthorized: string[] }) => void = () => {};
+      HealthMock.checkAuthorization.mockReturnValueOnce(
+        new Promise((resolve) => {
+          answer = resolve;
+        })
+      );
+      await act(async () => {
+        lastAppStateHandler()!({ isActive: true });
+      });
+      await act(async () => {
+        await result.current.connect();
+      });
+      await act(async () => {
+        answer({ readAuthorized: [] });
+      });
+
+      expect(result.current.status).toBe(HealthConnectStatus.CONNECTED);
     });
 
     it('does not refresh once disconnected', async () => {

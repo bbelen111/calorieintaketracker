@@ -674,7 +674,7 @@ describe('ActivityScreen', () => {
       stepEntries: [],
       calorieTargetSelection: { type: 'step_goal' },
     };
-    const note = 'Using 12,000 planned steps until you sync';
+    const note = 'Not synced · est. at 12,000 steps';
     const { unmount } = renderActivityScreen({
       userData,
       healthSyncConnected: false,
