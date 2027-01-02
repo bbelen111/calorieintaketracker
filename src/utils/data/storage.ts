@@ -1564,7 +1564,7 @@ export const getDefaultEnergyMapData = (): UserData => ({
   motionPreference: DEFAULT_MOTION_PREFERENCE_KEY, // 'system' | 'full' | 'reduced' | 'off' (animations)
   heroActionMetric: DEFAULT_HERO_ACTION_METRIC, // Home hero pill readout (a HERO_ACTION_METRICS key)
   heroTileLeftMetric: DEFAULT_HERO_TILE_LEFT_METRIC, // Home left tile (Weight by default)
-  heroTileRightMetric: DEFAULT_HERO_TILE_RIGHT_METRIC, // Home right tile (Body Fat by default; steps in for it while tracking is off)
+  heroTileRightMetric: DEFAULT_HERO_TILE_RIGHT_METRIC, // Home right tile (Body Fat by default; Today’s balance stands in while tracking is off)
   screenOrder: [...DEFAULT_SCREEN_ORDER], // Main screens, in tab-bar order
   activityHeroOrder: [...DEFAULT_ACTIVITY_HERO_ORDER], // Activity screen hero card order
   homeSectionOrder: [...DEFAULT_HOME_SECTION_ORDER], // Home screen lower card order

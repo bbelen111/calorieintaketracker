@@ -443,7 +443,7 @@ describe('SettingsModal segmented navigation', () => {
     await user.click(screen.getByRole('button', { name: 'Open Home & Tips' }));
     // Right tile (Body Fat by default) shows what Home really shows while tracking is off.
     expect(
-      screen.getByRole('button', { name: 'Right tile: Steps' })
+      screen.getByRole('button', { name: 'Right tile: Today’s balance' })
     ).toBeInTheDocument();
 
     // Open Top tile picker, then switch through Left and Right tile.
@@ -467,9 +467,9 @@ describe('SettingsModal segmented navigation', () => {
       expect(bodyFat).toHaveTextContent('Tracking off');
     }
     expect(
-      within(screen.getByRole('group', { name: 'Activity' })).getByRole(
+      within(screen.getByRole('group', { name: 'Trends' })).getByRole(
         'button',
-        { name: /^Steps/ }
+        { name: /^Today’s balance/ }
       )
     ).toHaveAttribute('aria-pressed', 'true');
   });

@@ -844,9 +844,9 @@ describe('EnergyMapCalculator (orchestrator integration)', () => {
       get().handleUserDataChange('bodyFatTrackingEnabled', false);
     });
 
-    // No hole in the row: the slot shows the next free metric instead.
+    // No hole in the row: Today's balance stands in.
     expect(
-      await screen.findByRole('button', { name: /^Steps today,/ })
+      await screen.findByRole('button', { name: /^Today’s balance,/ })
     ).toBeInTheDocument();
     expect(
       screen.queryByRole('button', { name: /^Body fat,/ })

@@ -371,16 +371,42 @@ describe('HeroActionTile', () => {
       />
     );
     const balanceTile = screen.getByRole('button');
-    expect(balanceTile).toHaveAttribute('data-tone', 'over');
-    expect(balanceTile).toHaveClass('border-accent-red/50');
-    expect(balanceTile).not.toHaveClass('border-border/50');
+    // Today's balance never judges the day, so it stays as plain as Weight.
+    expect(balanceTile).toHaveAttribute('data-tone', 'default');
+    expect(balanceTile).toHaveClass('border-border/50');
+    expect(balanceTile).toHaveTextContent('+200kcal');
+    expect(balanceTile).toHaveTextContent('Surplus so far');
     expect(
       attrValue(
         container.querySelector('rect[data-part="track"]'),
         'stroke-opacity'
       )
     ).toBe('0');
-    expect(screen.getByTestId('hero-tile-warning-icon')).toBeInTheDocument();
+    expect(screen.queryByTestId('hero-tile-warning-icon')).toBeNull();
+  });
+
+  it('colours only the balance word, as the Logbook does', () => {
+    const { rerender } = render(<HeroActionTile model={null} />);
+    for (const [consumed, word, colour] of [
+      [334, 'Deficit', 'text-accent-red'],
+      [2500, 'Maintenance', 'text-accent-slate'],
+      [2700, 'Surplus', 'text-accent-green'],
+    ] as const) {
+      rerender(
+        <HeroActionTile
+          model={buildHeroActionModel({
+            metric: 'deficit',
+            tdee: 2500,
+            consumed,
+          })}
+        />
+      );
+      const lines = screen.getByRole('button').querySelectorAll('p');
+      expect(screen.getByText(word)).toHaveClass(colour);
+      expect(lines[2].textContent).toBe(`${word} so far`);
+      expect(lines[2]).toHaveClass('text-muted');
+      expect(lines[1].innerHTML).not.toContain('text-accent');
+    }
   });
 
   it('renders green outline and no warning icon for on-target and reached goals', () => {

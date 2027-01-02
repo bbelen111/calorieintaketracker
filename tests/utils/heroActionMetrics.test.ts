@@ -193,7 +193,38 @@ test('Body Fat steps aside while tracking is off, without being rewritten', () =
   const stored = { pill: 'calories', left: 'weight', right: 'bodyFat' };
   assert.deepEqual(
     resolveHeroSlots(stored, { bodyFatTrackingEnabled: false }),
-    { pill: 'calories', left: 'weight', right: 'steps' }
+    { pill: 'calories', left: 'weight', right: 'deficit' }
+  );
+  // Wherever Body Fat was placed, Today's balance stands in for it there.
+  assert.deepEqual(
+    resolveHeroSlots(
+      { pill: 'bodyFat', left: 'weight', right: 'calories' },
+      { bodyFatTrackingEnabled: false }
+    ),
+    { pill: 'deficit', left: 'weight', right: 'calories' }
+  );
+  // It is never taken from a tile the user gave it to.
+  assert.deepEqual(
+    resolveHeroSlots(
+      { pill: 'calories', left: 'deficit', right: 'bodyFat' },
+      { bodyFatTrackingEnabled: false }
+    ),
+    { pill: 'calories', left: 'deficit', right: 'steps' }
+  );
+  assert.deepEqual(
+    resolveHeroSlots(
+      { pill: 'bodyFat', left: 'weight', right: 'deficit' },
+      { bodyFatTrackingEnabled: false }
+    ),
+    { pill: 'calories', left: 'weight', right: 'deficit' }
+  );
+  // Other picks are left alone.
+  assert.equal(
+    resolveHeroSlots(
+      { ...stored, right: 'steps' },
+      { bodyFatTrackingEnabled: false }
+    ).right,
+    'steps'
   );
   // Resolving never mutates what was stored, so tracking coming back restores it.
   assert.equal(stored.right, 'bodyFat');
@@ -507,111 +538,41 @@ test('steps: progress against the step goal turns green when reached or exceeded
   assert.equal(noGoal.tone, HERO_ACTION_TONES.DEFAULT);
 });
 
-test('today’s balance: no verdict until something is eaten', () => {
-  const none = build('deficit', {
-    tdee: 2500,
-    consumed: 0,
-    goalDailyBalanceTarget: 500 as DeficitKcal,
-  });
+test('today’s balance: a dash until something is eaten', () => {
+  const none = build('deficit', { tdee: 2500, consumed: 0 });
   assert.equal(none.primary, '—');
   assert.equal(none.primaryUnit, '');
   assert.equal(none.caption, 'No intake yet');
   assert.equal(none.progress, null);
 });
 
-test('today’s balance: deficit toward a cut, surplus toward a bulk', () => {
-  const cut = build('deficit', {
-    tdee: 2500,
-    consumed: 2188,
-    goalDailyBalanceTarget: 500 as DeficitKcal,
-  });
-  assert.equal(cut.primary, fmt(312));
-  assert.equal(cut.primaryUnit, 'kcal');
-  assert.equal(cut.caption, `of ${fmt(500)} deficit`);
-  assert.equal(cut.unit, 'kcal deficit');
-  assert.equal(cut.value, `${fmt(312)} / ${fmt(500)}`);
-  assert.equal(cut.progress, (312 / 500) * 100);
-  assert.equal(cut.tone, HERO_ACTION_TONES.OVER);
+test('today’s balance: signed number, and its kind so far', () => {
+  const read = (consumed: number) => {
+    const model = build('deficit', {
+      tdee: 2500,
+      consumed,
+      goalDailyBalanceTarget: 500 as DeficitKcal,
+    });
+    // A plain reading: the Calories tile is the one that judges the day.
+    assert.equal(model.shortLabel, 'Today’s balance');
+    assert.equal(model.primaryUnit, 'kcal');
+    assert.equal(model.progress, null);
+    assert.equal(model.tone, HERO_ACTION_TONES.DEFAULT);
+    return [model.primary, model.caption];
+  };
 
-  const cutOnTarget = build('deficit', {
-    tdee: 2500,
-    consumed: 2050,
-    goalDailyBalanceTarget: 500 as DeficitKcal,
-  });
-  assert.equal(cutOnTarget.tone, HERO_ACTION_TONES.ON_TARGET);
+  assert.deepEqual(read(334), [`-${fmt(2166)}`, 'Deficit so far']);
+  assert.deepEqual(read(2449), ['-51', 'Deficit so far']);
+  assert.deepEqual(read(2450), ['-50', 'Maintenance so far']);
+  assert.deepEqual(read(2500), ['0', 'Maintenance so far']);
+  assert.deepEqual(read(2550), ['+50', 'Maintenance so far']);
+  assert.deepEqual(read(2551), ['+51', 'Surplus so far']);
+  assert.deepEqual(read(3000), ['+500', 'Surplus so far']);
 
-  const cutUnder = build('deficit', {
-    tdee: 2500,
-    consumed: 1700,
-    goalDailyBalanceTarget: 500 as DeficitKcal,
-  });
-  assert.equal(cutUnder.tone, HERO_ACTION_TONES.DEFAULT);
-
-  const bulk = build('deficit', {
-    tdee: 2500,
-    consumed: 2620,
-    goalDailyBalanceTarget: -300 as DeficitKcal,
-  });
-  assert.equal(bulk.unit, 'kcal surplus');
-  assert.equal(bulk.primary, fmt(120));
-  assert.equal(bulk.primaryUnit, 'kcal');
-  assert.equal(bulk.caption, `of ${fmt(300)} surplus`);
-  assert.equal(bulk.progress, (120 / 300) * 100);
-  assert.equal(bulk.tone, HERO_ACTION_TONES.DEFAULT);
-
-  const bulkOnTarget = build('deficit', {
-    tdee: 2500,
-    consumed: 2780,
-    goalDailyBalanceTarget: -300 as DeficitKcal,
-  });
-  assert.equal(bulkOnTarget.tone, HERO_ACTION_TONES.ON_TARGET);
-
-  const bulkOver = build('deficit', {
-    tdee: 2500,
-    consumed: 3000,
-    goalDailyBalanceTarget: -300 as DeficitKcal,
-  });
-  assert.equal(bulkOver.tone, HERO_ACTION_TONES.OVER);
-});
-
-test('today’s balance: moving against the goal is 0 %, maintenance has no ring', () => {
-  const wrongWay = build('deficit', {
-    tdee: 2500,
-    consumed: 2700,
-    goalDailyBalanceTarget: 500 as DeficitKcal,
-  });
-  assert.equal(wrongWay.unit, 'kcal surplus');
-  assert.equal(wrongWay.primaryUnit, 'kcal');
-  assert.equal(wrongWay.caption, 'Surplus');
-  assert.equal(wrongWay.progress, 0);
-  assert.equal(wrongWay.tone, HERO_ACTION_TONES.OVER);
-
-  const maintenance = build('deficit', {
-    tdee: 2500,
-    consumed: 2300,
-    goalDailyBalanceTarget: 0 as DeficitKcal,
-  });
-  assert.equal(maintenance.progress, null);
-  assert.equal(maintenance.primary, fmt(200));
-  assert.equal(maintenance.primaryUnit, 'kcal');
-  assert.equal(maintenance.caption, 'Deficit');
-  assert.equal(maintenance.tone, HERO_ACTION_TONES.DEFAULT);
-
-  const maintenanceOnTarget = build('deficit', {
-    tdee: 2500,
-    consumed: 2550,
-    goalDailyBalanceTarget: 0 as DeficitKcal,
-  });
-  assert.equal(maintenanceOnTarget.progress, null);
-  assert.equal(maintenanceOnTarget.tone, HERO_ACTION_TONES.ON_TARGET);
-
-  const maintenanceOver = build('deficit', {
-    tdee: 2500,
-    consumed: 2700,
-    goalDailyBalanceTarget: 0 as DeficitKcal,
-  });
-  assert.equal(maintenanceOver.progress, null);
-  assert.equal(maintenanceOver.tone, HERO_ACTION_TONES.OVER);
+  assert.equal(
+    build('deficit', { tdee: 2500, consumed: 2188 }).ariaLabel,
+    'Today’s balance, -312 kcal, Deficit so far. Open today’s summary'
+  );
 });
 
 test('7-day balance totals the window; no data reads a dash', () => {

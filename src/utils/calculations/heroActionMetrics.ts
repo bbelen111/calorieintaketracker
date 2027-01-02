@@ -19,11 +19,15 @@
 
 import { HERO_ACTION_METRICS } from '../../constants/appearance/heroAction.ts';
 import { normalizeOnTargetTolerance } from '../../constants/goals/onTarget.ts';
-import { calculateRollingEnergyBalance } from './rollingEnergyBalance.ts';
+import {
+  calculateRollingEnergyBalance,
+  getDailyBalanceKind,
+} from './rollingEnergyBalance.ts';
 import {
   buildDayLedgerCardSummary,
+  DAY_LEDGER_BALANCE_META,
+  formatSignedBalance,
   INTAKE_TARGET_STATUS,
-  isDayOnTarget,
   judgeIntakeAgainstTarget,
 } from './dayLedgerPresentation.ts';
 import { createUnitFormatter } from '../units/unitFormatter.ts';
@@ -68,6 +72,8 @@ interface ModelParts {
   tilePrimary?: string;
   tilePrimaryUnit?: string;
   tileCaption?: string | null;
+  /** The word the caption opens with, when it has a colour of its own. */
+  captionLead?: { text: string; textClass: string } | null;
   warning?: string | null;
   warningSeverity?: WarningSeverity | null;
   /** 0-100; `null` when the metric has no goal. */
@@ -205,6 +211,7 @@ const makeModel = ({
   tilePrimary = current,
   tilePrimaryUnit = '',
   tileCaption = null,
+  captionLead = null,
   warning = null,
   warningSeverity = null,
   progress = null,
@@ -230,6 +237,7 @@ const makeModel = ({
     primary: tilePrimary,
     primaryUnit: tilePrimaryUnit,
     caption,
+    captionLead,
     // A staleness note shown beside the tile's value (Weight / Body Fat only).
     warning,
     warningSeverity,
@@ -470,19 +478,18 @@ const describeBalanceKind = (balance: number): string =>
 const describeBalanceCaption = (value: number): string =>
   value === 0 ? 'Balanced' : value > 0 ? 'Deficit' : 'Surplus';
 
+// A plain reading, not a verdict: against its goal this is the same sum as
+// calories against their target, so the Calories tile already judges it.
 const buildTodayBalanceModel = ({
   tdee,
   consumed,
-  goalDailyBalanceTarget,
-  energy,
-  tolerance = 0,
+  units,
 }: {
   tdee: unknown;
   consumed: unknown;
-  goalDailyBalanceTarget: unknown;
-  energy: Energy;
-  tolerance?: number;
+  units: UnitFormatter;
 }) => {
+  const { energy } = units;
   const intake = Math.max(0, Number(consumed) || 0);
   const dayTdee = toPositive(tdee);
   const base: ModelBase = {
@@ -491,67 +498,31 @@ const buildTodayBalanceModel = ({
     label: 'Today’s balance',
     shortLabel: 'Today’s balance',
     action: 'Open today’s summary',
+    unit: energy.unit,
+    progress: null,
   };
 
-  // Nothing eaten yet means the "balance" is the whole day's TDEE, not a
-  // verdict - the ledger shows the same day as unjudged.
+  // Nothing eaten yet means the "balance" is the whole day's TDEE - the ledger
+  // shows the same day as unjudged.
   if (dayTdee == null || intake <= 0) {
-    return makeModel({
-      ...base,
-      current: DASH,
-      unit: energy.unit,
-      tilePrimaryUnit: '',
-      tileCaption: 'No intake yet',
-      progress: null,
-    });
+    return makeModel({ ...base, current: DASH, tileCaption: 'No intake yet' });
   }
 
   const balance = Math.round(dayTdee - intake);
-  const target = toFinite(goalDailyBalanceTarget);
-  const balanceKind = describeBalanceKind(balance);
-  const unit = `${energy.unit} ${balanceKind}`;
-  const magnitude = energy.value(
-    Math.abs(energyAmount(energy, balance, dayTdee - intake))
+  const signedBalance = formatSignedBalance(
+    energyAmount(energy, balance, dayTdee - intake),
+    units
   );
-
-  let tone: HeroActionTone = HERO_ACTION_TONES.DEFAULT;
-  if (target != null) {
-    const deviation = balance - target;
-    if (isDayOnTarget(deviation, tolerance)) {
-      tone = HERO_ACTION_TONES.ON_TARGET;
-    } else if (deviation < -tolerance) {
-      tone = HERO_ACTION_TONES.OVER;
-    }
-  }
-
-  if (target == null || target === 0) {
-    return makeModel({
-      ...base,
-      current: magnitude,
-      unit,
-      tilePrimaryUnit: energy.unit,
-      tileCaption: describeBalanceCaption(balance),
-      progress: null,
-      tone,
-    });
-  }
-
-  // Progress only counts movement in the goal's own direction: a cut that is
-  // currently in surplus is 0 %, not a negative or a full ring.
-  const ratio = balance / target;
-  const targetMagnitude = energy.value(Math.abs(target));
+  const { label: kindLabel, textClass } =
+    DAY_LEDGER_BALANCE_META[getDailyBalanceKind(balance)];
+  const caption = `${kindLabel} so far`;
   return makeModel({
     ...base,
-    current: magnitude,
-    goal: targetMagnitude,
-    unit,
+    current: signedBalance,
     tilePrimaryUnit: energy.unit,
-    tileCaption:
-      ratio > 0
-        ? `of ${targetMagnitude} ${balanceKind}`
-        : describeBalanceCaption(balance),
-    progress: ratio > 0 ? Math.min(100, ratio * 100) : 0,
-    tone,
+    tileCaption: caption,
+    captionLead: { text: kindLabel, textClass },
+    ariaDetail: `${signedBalance} ${energy.unit}, ${caption}`,
   });
 };
 
@@ -826,9 +797,7 @@ export const buildHeroActionModel = ({
       return buildTodayBalanceModel({
         tdee,
         consumed,
-        goalDailyBalanceTarget,
-        energy: units.energy,
-        tolerance: normalizeOnTargetTolerance(userData?.onTargetToleranceKcal),
+        units,
       });
     case HERO_ACTION_METRICS.BALANCE_7D:
       return buildRollingBalanceModel({

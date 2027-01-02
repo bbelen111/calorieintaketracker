@@ -90,6 +90,7 @@ export const HeroActionTile = ({
     tone === HERO_ACTION_TONES.OVER &&
     toneTarget === 'caption' &&
     Boolean(model?.caption);
+  const captionLead = model?.captionLead;
   const isCriticalWarning = model?.warningSeverity === 'critical';
 
   return (
@@ -168,7 +169,18 @@ export const HeroActionTile = ({
                 className="shrink-0"
               />
             )}
-            <span className="truncate">{model?.caption || '\u00A0'}</span>
+            <span className="truncate">
+              {captionLead ? (
+                <>
+                  <span className={`font-medium ${captionLead.textClass}`}>
+                    {captionLead.text}
+                  </span>
+                  {model.caption.slice(captionLead.text.length)}
+                </>
+              ) : (
+                model?.caption || '\u00A0'
+              )}
+            </span>
           </p>
         </div>
         {model?.actionKind === 'add' ? (

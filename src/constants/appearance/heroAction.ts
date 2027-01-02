@@ -113,7 +113,7 @@ export const HERO_ACTION_OPTIONS: HeroActionOption[] = [
     key: HERO_ACTION_METRICS.DEFICIT,
     label: 'Today’s balance',
     description:
-      'Deficit or surplus so far against your goal’s daily target. Opens today’s day summary.',
+      'Your deficit or surplus so far, from calories eaten and burned. Opens today’s day summary.',
   },
   {
     key: HERO_ACTION_METRICS.BALANCE_7D,
@@ -275,7 +275,9 @@ export const getHeroOptionGroupsForSlot = (slot: HeroSlot) => {
  * The three slots as they should actually render: every pick valid, available
  * for its slot and unique. Slots are settled in order (pill, left, right), so
  * an earlier slot keeps its pick and a later one that collides moves to its own
- * default if that is free, otherwise the first free fallback.
+ * default if that is free, otherwise the first free fallback. While body fat
+ * tracking is off, Today's balance stands in for Body Fat unless another slot
+ * was given it.
  *
  * Pass the user's availability (`getHeroAvailability`) at render time so a Body
  * Fat or Resting HR pick steps aside while its tracking is off; the *stored*
@@ -287,14 +289,20 @@ export const resolveHeroSlots = (
   availability?: HeroAvailability
 ): HeroSlots => {
   const used = new Set<unknown>();
+  const balanceStandsIn =
+    !isHeroMetricAvailable(HERO_ACTION_METRICS.BODY_FAT, availability) &&
+    !SLOT_ORDER.some((slot) => slots?.[slot] === HERO_ACTION_METRICS.DEFICIT);
 
   return recordOf(SLOT_ORDER, (slot) => {
     const isFree = (key: unknown): key is HeroMetric =>
       isHeroMetricAllowedInSlot(slot, key, availability) && !used.has(key);
-    const picked = slots?.[slot];
-    const metric = isFree(picked)
-      ? picked
-      : [HERO_SLOT_DEFAULTS[slot], ...FALLBACK_ORDER].find(isFree);
+    const metric = [slots?.[slot], HERO_SLOT_DEFAULTS[slot], ...FALLBACK_ORDER]
+      .map((key) =>
+        balanceStandsIn && key === HERO_ACTION_METRICS.BODY_FAT
+          ? HERO_ACTION_METRICS.DEFICIT
+          : key
+      )
+      .find(isFree);
     used.add(metric);
     return metric ?? HERO_SLOT_DEFAULTS[slot];
   });
